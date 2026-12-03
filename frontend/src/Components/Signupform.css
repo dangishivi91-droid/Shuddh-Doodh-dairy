@@ -1,0 +1,138 @@
+.signup-page {
+  min-height: 100vh;
+  width: 100%;
+  box-sizing: border-box;
+  background:
+    radial-gradient(circle at 14% 18%, rgba(180, 220, 190, 0.38), transparent 22rem),
+    radial-gradient(circle at 86% 82%, rgba(205, 235, 210, 0.42), transparent 24rem),
+    #f3f8f3;
+  color: #16352c;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.signup-header {
+  width: min(1120px, calc(100% - 40px));
+  min-height: 82px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.auth-panel {
+  width: min(440px, 52%);
+  flex: 0 0 min(440px, 52%);
+}
+
+.signup-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(24px, 5vw, 72px);
+  width: min(1080px, calc(100% - 40px));
+  margin: 6vh auto 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.signup-copy {
+  width: min(390px, 42%);
+}
+
+.signup-eyebrow {
+  display: block;
+  margin-bottom: 14px;
+  color: #6f9f7c;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.signup-copy .signup-eyebrow {
+  text-align: left;
+}
+
+.signup-copy h1 {
+  margin: 0;
+  color: #16352c;
+  font-size: clamp(39px, 5.75vw, 55px);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+
+.signup-copy p {
+  max-width: 420px;
+  margin: 18px 0 0;
+  color: #5d7169;
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.brand-mark {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #a8cfb2;
+  color: #284234;
+  box-shadow: 0 8px 18px rgba(111, 159, 124, 0.20);
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+
+.brand-name {
+  font-size: 23px;
+}
+
+@media (max-width: 600px) {
+  .signup-header {
+    width: calc(100% - 28px);
+    min-height: 72px;
+  }
+
+  .brand-name {
+    font-size: 18px;
+  }
+
+  .brand-mark {
+    width: 38px;
+    height: 38px;
+  }
+
+  .signup-card {
+    width: calc(100% - 28px);
+    margin-top: 4vh;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 24px;
+  }
+
+  .signup-copy {
+    width: 100%;
+  }
+
+  .signup-copy h1 {
+    font-size: 39px;
+  }
+
+  .signup-copy p {
+    font-size: 17px;
+  }
+
+  .auth-panel {
+    width: 100%;
+    flex-basis: auto;
+  }
+}

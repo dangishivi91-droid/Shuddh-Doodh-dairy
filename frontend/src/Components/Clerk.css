@@ -1,0 +1,26 @@
+.clerk-card {
+  border: 1px solid #d1e4d5 !important;
+  border-radius: 20px !important;
+  background: #ffffff !important;
+  box-shadow: 0 24px 60px rgba(70, 110, 80, 0.16) !important;
+}
+
+.clerk-title {
+  color: #284234 !important;
+}
+
+.clerk-subtitle,
+.clerk-footer-link {
+  color: #557d60 !important;
+}
+
+.clerk-primary-button {
+  border: 0 !important;
+  background: #a8cfb2 !important;
+  color: #284234 !important;
+  box-shadow: 0 8px 18px rgba(111, 159, 124, 0.18) !important;
+}
+
+.clerk-primary-button:hover {
+  background: #96c2a2 !important;
+}

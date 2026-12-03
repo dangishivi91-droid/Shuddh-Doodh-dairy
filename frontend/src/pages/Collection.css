@@ -1,0 +1,381 @@
+.collection-page {
+  min-height: 100vh;
+  padding: 32px clamp(16px, 4vw, 56px) 48px;
+  background: #f5f8f3;
+  color: #2e4435;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+.collection-header,
+.collection-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.collection-header {
+  width: min(1440px, 100%);
+  margin: 0 auto 24px;
+}
+
+.collection-back {
+  margin-bottom: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #668267;
+  font: 600 15px Inter, sans-serif;
+  cursor: pointer;
+}
+
+.collection-back:hover { color: #315d3b; }
+
+.collection-eyebrow {
+  display: block;
+  margin: 0 0 7px;
+  color: #81947f;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.collection-header h1 {
+  margin: 0;
+  color: #273f2e;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(35px, 5.75vw, 44px);
+  letter-spacing: -0.035em;
+}
+
+.collection-subtitle {
+  margin: 8px 0 0;
+  color: #849186;
+  font-size: 15px;
+}
+
+.collection-primary-button {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #3c704a;
+  color: #fff;
+  font: 700 14px Inter, sans-serif;
+  cursor: pointer;
+  transition: background 150ms ease, transform 150ms ease;
+}
+
+.collection-primary-button:hover {
+  transform: translateY(-1px);
+  background: #315f3e;
+}
+
+.collection-primary-button:focus-visible,
+.collection-back:focus-visible,
+.collection-period-toggle button:focus-visible,
+.collection-date-picker input:focus-visible,
+.collection-form input:focus-visible,
+.collection-form select:focus-visible {
+  outline: 3px solid rgba(89, 139, 94, 0.25);
+  outline-offset: 2px;
+}
+
+.collection-toolbar,
+.collection-summary,
+.collection-form-card,
+.collection-breakdown-grid,
+.collection-records-card {
+  width: min(1440px, 100%);
+  margin: 0 auto 18px;
+}
+
+.collection-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 12px 15px;
+  border: 1px solid #e8eee6;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.collection-period-toggle {
+  display: flex;
+  padding: 3px;
+  border-radius: 8px;
+  background: #f2f6f0;
+}
+
+.collection-period-toggle button {
+  min-width: 76px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #778679;
+  font: 600 13px Inter, sans-serif;
+  cursor: pointer;
+}
+
+.collection-period-toggle button.active {
+  background: #fff;
+  color: #3c704a;
+  box-shadow: 0 2px 6px rgba(40, 67, 45, 0.1);
+}
+
+.collection-date-picker {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #88948a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.collection-date-picker input {
+  min-height: 35px;
+  padding: 0 10px;
+  border: 1px solid #e1e9df;
+  border-radius: 7px;
+  background: #fff;
+  color: #596c5c;
+  font: 13px Inter, sans-serif;
+}
+
+.collection-period-label {
+  margin-left: auto;
+  color: #849186;
+  font-size: 13px;
+}
+
+.collection-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.collection-summary-card,
+.collection-form-card,
+.collection-table-card,
+.collection-records-card {
+  border: 1px solid #e8eee6;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 5px 18px rgba(37, 61, 43, 0.035);
+}
+
+.collection-summary-card {
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  align-items: center;
+  column-gap: 11px;
+  min-height: 122px;
+  padding: 17px;
+}
+
+.collection-summary-icon {
+  grid-row: span 3;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.collection-summary-icon.green,
+.collection-summary-icon.sage { background: #eaf3e8; color: #56805b; }
+.collection-summary-icon.blue { background: #edf3f4; color: #68878c; }
+.collection-summary-icon.amber { background: #f7f1e5; color: #a8864c; }
+
+.collection-summary-label {
+  color: #869187;
+  font-size: 13px;
+}
+
+.collection-summary-card strong {
+  margin-top: 3px;
+  color: #304a37;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: 25px;
+  line-height: 1.15;
+}
+
+.collection-summary-card strong small {
+  font: 600 13px Inter, sans-serif;
+  color: #819083;
+}
+
+.collection-summary-card > small {
+  margin-top: 3px;
+  color: #a0aaa0;
+  font-size: 10px;
+}
+
+.collection-form-card,
+.collection-records-card {
+  padding: 20px 21px;
+}
+
+.collection-section-heading {
+  margin-bottom: 16px;
+}
+
+.collection-section-heading h2 {
+  margin: 0;
+  color: #334b39;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: 23px;
+  font-weight: 600;
+}
+
+.collection-form {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(120px, 1fr));
+  align-items: end;
+  gap: 13px;
+}
+
+.collection-form label {
+  display: grid;
+  gap: 7px;
+  color: #6d7d70;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.collection-form input,
+.collection-form select {
+  width: 100%;
+  min-height: 39px;
+  padding: 0 10px;
+  border: 1px solid #e1e9df;
+  border-radius: 7px;
+  background: #fff;
+  color: #435b47;
+  font: 13px Inter, sans-serif;
+}
+
+.collection-form .collection-primary-button {
+  justify-self: start;
+}
+
+.quality-note {
+  margin: 12px 0 0;
+  color: #929e93;
+  font-size: 12px;
+}
+
+.collection-breakdown-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 15px;
+}
+
+.collection-table-card {
+  min-width: 0;
+  padding: 20px 18px;
+}
+
+.collection-table-wrap {
+  overflow-x: auto;
+}
+
+.collection-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.collection-table th {
+  padding: 11px 10px;
+  background: #f7f9f5;
+  color: #88948a;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.collection-table th:first-child { border-radius: 7px 0 0 7px; }
+.collection-table th:last-child { border-radius: 0 7px 7px 0; }
+
+.collection-table td {
+  padding: 11px 10px;
+  border-bottom: 1px solid #eff2ed;
+  color: #647166;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.collection-table tbody tr:last-child td { border-bottom: 0; }
+
+.collection-table td strong {
+  color: #405745;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.records-table {
+  min-width: 900px;
+}
+
+.quality-result {
+  display: inline-block;
+  padding: 5px 8px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.quality-result.passed { background: #edf5eb; color: #638565; }
+.quality-result.needs-review { background: #fbf2e5; color: #a8864c; }
+.quality-result.rejected { background: #f8eeeb; color: #a8786a; }
+
+.collection-empty {
+  padding: 24px !important;
+  color: #96a196 !important;
+  text-align: center;
+}
+
+.collection-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 20;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 13px 17px;
+  border-radius: 8px;
+  background: #294c35;
+  box-shadow: 0 8px 25px rgba(25, 48, 32, 0.2);
+  color: #fff;
+  font-size: 14px;
+}
+
+@media (max-width: 1050px) {
+  .collection-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .collection-breakdown-grid { grid-template-columns: 1fr; }
+  .collection-form { grid-template-columns: repeat(3, minmax(120px, 1fr)); }
+}
+
+@media (max-width: 620px) {
+  .collection-page { padding: 21px 13px 30px; }
+  .collection-header { align-items: flex-start; flex-direction: column; gap: 15px; }
+  .collection-header .collection-primary-button { width: 100%; }
+  .collection-subtitle { max-width: 400px; line-height: 1.5; }
+  .collection-toolbar { flex-wrap: wrap; gap: 10px; }
+  .collection-date-picker { justify-content: space-between; width: 100%; }
+  .collection-period-label { width: 100%; margin-left: 0; }
+  .collection-summary { gap: 9px; }
+  .collection-summary-card { grid-template-columns: 30px 1fr; min-height: 108px; column-gap: 8px; padding: 12px 10px; }
+  .collection-summary-icon { width: 30px; height: 30px; }
+  .collection-summary-card strong { font-size: 21px; }
+  .collection-summary-card > small { line-height: 1.3; }
+  .collection-form-card,
+  .collection-records-card,
+  .collection-table-card { padding: 15px 12px; }
+  .collection-section-heading { align-items: flex-start; flex-direction: column; gap: 11px; }
+  .collection-form { grid-template-columns: 1fr; }
+}
