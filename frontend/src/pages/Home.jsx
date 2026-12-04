@@ -1,21 +1,111 @@
 import { useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useApiList } from "../api";
 
-const collections = [
-  { name: "Morning collection", time: "Today · 6:15 AM", qty: "842", unit: "L", status: "Completed", tone: "green", initials: "AM" },
-  { name: "Evening collection", time: "Yesterday · 5:40 PM", qty: "716", unit: "L", status: "Completed", tone: "green", initials: "PM" },
-  { name: "Supplier payments", time: "Due today", qty: "₹ 28,450", unit: "", status: "Due soon", tone: "amber", initials: "₹" },
-];
+function localDateValue(date = new Date()) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
 
-const inventory = [
-  { label: "Fresh milk", value: "1,248 L", pct: 78, color: "#387a51" },
-  { label: "Paneer", value: "86 kg", pct: 55, color: "#bd8b43" },
-  { label: "Curd", value: "124 kg", pct: 42, color: "#769a78" },
-];
+function formatCompactCurrency(value) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    notation: "compact",
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+function formatQuantity(value) {
+  return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1 }).format(value);
+}
 
 export default function HomePage() {
-  const [active, setActive] = useState("Overview");
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { data: customers, error: customersError } = useApiList("customers");
+  const { data: apiCollections, error: collectionsError } = useApiList("collections");
+  const { data: transactions, error: transactionsError } = useApiList("transactions");
+  const { data: products, error: productsError } = useApiList("products");
+  const { data: movements, error: movementsError } = useApiList("stock-movements");
+  const active = "Overview";
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
+  const [entryMenuOpen, setEntryMenuOpen] = useState(searchParams.get("new") === "1");
+  const today = localDateValue();
+  const month = today.slice(0, 7);
+  const todayCollections = apiCollections.filter((record) => record.date === today);
+  const milkCollected = todayCollections.reduce((sum, record) => sum + Number(record.quantity), 0);
+  const activeCustomerCount = customers.filter((customer) => customer.is_active).length;
+  const monthlySales = transactions
+    .filter((transaction) => transaction.transaction_type === "Sale invoice" && transaction.date.startsWith(month))
+    .reduce((sum, transaction) => sum + Number(transaction.amount), 0);
+  const stockRows = products.map((product) => {
+    const opening = Number(product.opening_stock);
+    const productMovements = movements.filter((movement) => movement.product === product.id);
+    const closing = productMovements.reduce((stock, movement) => {
+      const quantity = Number(movement.quantity);
+      return stock + (["Sale", "Wastage"].includes(movement.movement_type) ? -quantity : quantity);
+    }, opening);
+    const reorderAt = Number(product.reorder_at);
+    const capacity = Math.max(opening, reorderAt * 2, closing, 1);
+    return {
+      label: product.name,
+      unit: product.unit,
+      closing,
+      pct: Math.min(100, Math.max(0, Math.round((closing / capacity) * 100))),
+      low: closing <= reorderAt,
+    };
+  });
+  const totalStock = stockRows.reduce((sum, product) => sum + product.closing, 0);
+  const inventoryHealth = stockRows.length
+    ? Math.round((stockRows.filter((product) => !product.low).length / stockRows.length) * 100)
+    : 0;
+  const recentCollections = [...apiCollections]
+    .sort((left, right) => right.date.localeCompare(left.date) || right.id - left.id)
+    .slice(0, 3)
+    .map((record) => ({
+      id: record.id,
+      name: `${record.vendor_name || "Vendor"} · ${record.shift}`,
+      time: `${record.date} · ${record.shift}`,
+      qty: formatQuantity(Number(record.quantity)),
+      unit: "L",
+      status: record.result,
+      tone: record.result === "Passed" ? "green" : "amber",
+      initials: (record.vendor_name || "V").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase(),
+    }));
+  const apiError = customersError || collectionsError || transactionsError || productsError || movementsError;
+  const searchResults = search.trim()
+    ? [
+      ...customers.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
+        .map((item) => ({ id: item.id, name: item.name, type: "Customer", path: `/customer?id=${item.id}` })),
+      ...products.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
+        .map((item) => ({ id: item.id, name: item.name, type: "Product", path: "/inventory" })),
+      ...apiCollections.filter((item) => (item.vendor_name || "").toLowerCase().includes(search.trim().toLowerCase()))
+        .map((item) => ({ id: item.id, name: item.vendor_name, type: "Vendor", path: `/vendor?id=${item.vendor}` })),
+    ].slice(0, 6)
+    : [];
+  const entryChoices = [
+    { label: "Milk collection", path: "/collection?new=1" },
+    { label: "Delivery / sale", path: "/sales?new=1" },
+    { label: "Stock movement", path: "/inventory?new=movement" },
+    { label: "Add product", path: "/inventory?new=product" },
+    { label: "Finance transaction", path: "/finance?new=1" },
+    { label: "Add customer", path: "/customer?new=1" },
+    { label: "Add vendor", path: "/vendor?new=1" },
+  ];
+  const todayLabel = new Intl.DateTimeFormat("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date());
+  const heroDate = new Intl.DateTimeFormat("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date()).toUpperCase();
 
   const notify = (message) => {
     setNotice(message);
@@ -26,20 +116,22 @@ export default function HomePage() {
     <div className="sd-shell">
       <style>{styles}</style>
       <main className="sd-main" id="home">
-        <header className="topbar"><div className="crumb">Shuddh Farm <span>/</span> <b>{active}</b></div><div className="top-actions"><label className="searchbox"><span>⌕</span><input aria-label="Search" placeholder="Search anything..." value={search} onChange={(e) => setSearch(e.target.value)} /><kbd>⌘ K</kbd></label><button className="icon-button notification" aria-label="Notifications" onClick={() => notify("You’re all caught up!")}>♧<i /></button><span className="top-divider"/><div className="today-label"><span className="calendar-icon">▦</span><span>Wednesday, 3 Dec 2026</span></div></div></header>
+        <header className="topbar"><div className="crumb">Shuddh Farm <span>/</span> <b>{active}</b></div><div className="top-actions"><div style={{ position: "relative" }}><label className="searchbox"><span>⌕</span><input aria-label="Search" placeholder="Search customers, products..." value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && searchResults[0]) navigate(searchResults[0].path); }} /><kbd>↵</kbd></label>{search.trim() && <div role="listbox" aria-label="Search results" style={{ position: "absolute", zIndex: 5, top: "calc(100% + 6px)", left: 0, right: 0, background: "#fff", border: "1px solid #e7ece5", borderRadius: 8, boxShadow: "0 8px 24px #16352c20", overflow: "hidden" }}>{searchResults.length ? searchResults.map((item) => <button key={`${item.type}-${item.id}`} type="button" onClick={() => navigate(item.path)} style={{ width: "100%", display: "flex", justifyContent: "space-between", padding: "10px 12px", border: 0, borderBottom: "1px solid #eef1ec", background: "#fff", cursor: "pointer", textAlign: "left" }}><span>{item.name}</span><small>{item.type}</small></button>) : <p style={{ padding: "10px 12px", margin: 0 }}>No matching records.</p>}</div>}</div><button className="icon-button notification" aria-label="Notifications" onClick={() => notify("You’re all caught up!")}>♧<i /></button><span className="top-divider"/><div className="today-label"><span className="calendar-icon">▦</span><span>{todayLabel}</span></div></div></header>
         <div className="page-content">
-          <section className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> YOUR FARM AT A GLANCE</div><h1>Good morning, Shivani  <span className="wave">✦</span></h1><p className="welcome-copy">A fresh day on the farm. Here’s what’s happening today.</p></div><button className="primary-button" onClick={() => notify("New entry is ready to add.")}><span>＋</span> New entry</button></section>
+          {apiError && <p role="alert">{apiError}</p>}
+          <section className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> YOUR FARM AT A GLANCE</div><h1>Good morning, there <span className="wave">✦</span></h1><p className="welcome-copy">A fresh day on the farm. Here’s what’s happening today.</p></div><button className="primary-button" onClick={() => setEntryMenuOpen(true)}><span>＋</span> New entry</button></section>
 
-          <section className="hero-card"><div className="hero-copy"><span className="hero-kicker">WEDNESDAY · 3 DECEMBER</span><h2>Good things start<br/>with <em>pure beginnings.</em></h2><p>Every drop tells the story of care, quality, and a whole lot of heart.</p><button onClick={() => setActive("Collection")}>View today’s collection <span>→</span></button></div><div className="hero-art" aria-hidden="true"><div className="sun-disc"/><div className="hill hill-back"/><div className="hill hill-front"/><div className="barn"><div className="barn-roof"/><div className="barn-body"><i/><i/><i/></div></div><div className="cow cow-one"><span className="cow-head"/><i className="cow-leg l1"/><i className="cow-leg l2"/><i className="cow-leg l3"/><i className="cow-leg l4"/></div><div className="cow cow-two"><span className="cow-head"/><i className="cow-leg l1"/><i className="cow-leg l2"/><i className="cow-leg l3"/><i className="cow-leg l4"/></div><div className="daisy d1">✿</div><div className="daisy d2">✿</div><div className="milk-drop">✦</div></div><div className="hero-stamp"><span>✦</span><small>FRESH FROM<br/>OUR FARM</small></div></section>
+          <section className="hero-card"><div className="hero-copy"><span className="hero-kicker">{heroDate}</span><h2>Good things start<br/>with <em>pure beginnings.</em></h2><p>Every drop tells the story of care, quality, and a whole lot of heart.</p><button onClick={() => navigate("/collection")}>View today’s collection <span>→</span></button></div><div className="hero-art" aria-hidden="true"><div className="sun-disc"/><div className="hill hill-back"/><div className="hill hill-front"/><div className="barn"><div className="barn-roof"/><div className="barn-body"><i/><i/><i/></div></div><div className="cow cow-one"><span className="cow-head"/><i className="cow-leg l1"/><i className="cow-leg l2"/><i className="cow-leg l3"/><i className="cow-leg l4"/></div><div className="cow cow-two"><span className="cow-head"/><i className="cow-leg l1"/><i className="cow-leg l2"/><i className="cow-leg l3"/><i className="cow-leg l4"/></div><div className="daisy d1">✿</div><div className="daisy d2">✿</div><div className="milk-drop">✦</div></div><div className="hero-stamp"><span>✦</span><small>FRESH FROM<br/>OUR FARM</small></div></section>
 
-          <section className="stats-grid" aria-label="Farm summary"><article className="stat-card"><div className="stat-head"><span className="stat-icon green-bg">◉</span><span className="stat-change positive">↗ 8.2%</span></div><p className="stat-label">Milk collected today</p><div className="stat-value">1,558 <small>L</small></div><div className="stat-foot"><span>vs. yesterday</span><span className="sparkline green-line">▁▃▂▄▃▅▄▆</span></div></article><article className="stat-card"><div className="stat-head"><span className="stat-icon gold-bg">♙</span><span className="stat-change positive">↗ 12 new</span></div><p className="stat-label">Active customers</p><div className="stat-value">248</div><div className="stat-foot"><span>Across 6 routes</span><span className="mini-avatars"><i>R</i><i>A</i><i>M</i><b>+5</b></span></div></article><article className="stat-card"><div className="stat-head"><span className="stat-icon blue-bg">₹</span><span className="stat-change neutral">This month</span></div><p className="stat-label">Total sales</p><div className="stat-value">₹ 2.84<small>L</small></div><div className="stat-foot"><span>84% of monthly target</span><span className="target-ring">84%</span></div></article><article className="stat-card"><div className="stat-head"><span className="stat-icon peach-bg">▤</span><span className="stock-status"><i/> In good shape</span></div><p className="stat-label">Inventory status</p><div className="stat-value">92<small>%</small></div><div className="stat-foot"><span>Stock availability</span><span className="sparkline gold-line">▂▃▃▅▄▆▅▇</span></div></article></section>
+          <section className="stats-grid" aria-label="Farm summary"><article className="stat-card"><div className="stat-head"><span className="stat-icon green-bg">◉</span><span className="stat-change neutral">Today</span></div><p className="stat-label">Milk collected today</p><div className="stat-value">{formatQuantity(milkCollected)} <small>L</small></div><div className="stat-foot"><span>{todayCollections.length} intake records</span><span className="sparkline green-line">▁▃▂▄▃▅▄▆</span></div></article><article className="stat-card"><div className="stat-head"><span className="stat-icon gold-bg">♙</span><span className="stat-change neutral">Database</span></div><p className="stat-label">Active customers</p><div className="stat-value">{activeCustomerCount}</div><div className="stat-foot"><span>Across your routes</span><span className="mini-avatars"><i>R</i><i>A</i><i>M</i><b>+</b></span></div></article><article className="stat-card"><div className="stat-head"><span className="stat-icon blue-bg">₹</span><span className="stat-change neutral">This month</span></div><p className="stat-label">Total sales</p><div className="stat-value">{formatCompactCurrency(monthlySales)}</div><div className="stat-foot"><span>Recorded sale invoices</span><span className="target-ring">LIVE</span></div></article><article className="stat-card"><div className="stat-head"><span className="stat-icon peach-bg">▤</span><span className="stock-status"><i/> {inventoryHealth ? "In good shape" : "No stock data"}</span></div><p className="stat-label">Inventory status</p><div className="stat-value">{inventoryHealth}<small>%</small></div><div className="stat-foot"><span>Products above reorder level</span><span className="sparkline gold-line">▂▃▃▅▄▆▅▇</span></div></article></section>
 
-          <section className="lower-grid"><article className="panel collection-panel"><div className="panel-heading"><div><span className="section-label">FARM ACTIVITY</span><h3>Today’s operations</h3></div><button className="text-link" onClick={() => setActive("Collection")}>See all activity <span>→</span></button></div><div className="activity-list">{collections.map((item, i) => <div className="activity-row" key={item.name}><span className={`activity-icon ${item.tone}`}>{item.initials}</span><span className="activity-info"><b>{item.name}</b><small>{item.time}</small></span><span className="activity-amount">{item.qty}<small>{item.unit}</small></span><span className={`status-pill ${item.tone}`}>{item.status}</span>{i < collections.length - 1 && <span className="row-divider"/>}</div>)}</div><div className="collection-note"><span>✦</span><p><b>Looking good!</b> Both milk collections are complete for today.</p></div></article>
-            <article className="panel inventory-panel"><div className="panel-heading"><div><span className="section-label">STOCK CHECK</span><h3>Inventory snapshot</h3></div><button className="more-button" onClick={() => setActive("Inventory")} aria-label="Open inventory">···</button></div><div className="inventory-total"><span className="inventory-cube">▤</span><span><small>Products in stock</small><b>1,458 <i>units</i></b></span><span className="inventory-good"><i/> Healthy</span></div><div className="stock-list">{inventory.map((item) => <div className="stock-item" key={item.label}><div className="stock-top"><span>{item.label}</span><b>{item.value}</b></div><div className="progress-track"><i style={{ width: `${item.pct}%`, background: item.color }}/></div></div>)}</div><button className="inventory-link" onClick={() => setActive("Inventory")}>Manage inventory <span>→</span></button></article></section>
+          <section className="lower-grid"><article className="panel collection-panel"><div className="panel-heading"><div><span className="section-label">FARM ACTIVITY</span><h3>Recent collections</h3></div><button className="text-link" onClick={() => navigate("/collection")}>See all activity <span>→</span></button></div><div className="activity-list">{recentCollections.length ? recentCollections.map((item, i) => <div className="activity-row" key={item.id}><span className={`activity-icon ${item.tone}`}>{item.initials}</span><span className="activity-info"><b>{item.name}</b><small>{item.time}</small></span><span className="activity-amount">{item.qty}<small>{item.unit}</small></span><span className={`status-pill ${item.tone}`}>{item.status}</span>{i < recentCollections.length - 1 && <span className="row-divider"/>}</div>) : <p>No collection records yet.</p>}</div><div className="collection-note"><span>✦</span><p><b>{todayCollections.length ? "Collection activity recorded" : "Ready for today's collection"}</b> {todayCollections.length} intake record(s) saved today.</p></div></article>
+            <article className="panel inventory-panel"><div className="panel-heading"><div><span className="section-label">STOCK CHECK</span><h3>Inventory snapshot</h3></div><button className="more-button" onClick={() => navigate("/inventory")} aria-label="Open inventory">···</button></div><div className="inventory-total"><span className="inventory-cube">▤</span><span><small>Products in stock</small><b>{formatQuantity(totalStock)} <i>units</i></b></span><span className="inventory-good"><i/> {inventoryHealth ? "Healthy" : "Empty"}</span></div><div className="stock-list">{stockRows.slice(0, 3).map((item, index) => <div className="stock-item" key={item.label}><div className="stock-top"><span>{item.label}</span><b>{formatQuantity(item.closing)} {item.unit}</b></div><div className="progress-track"><i style={{ width: `${item.pct}%`, background: ["#387a51", "#bd8b43", "#769a78"][index] }}/></div></div>)}{!stockRows.length && <p>No products recorded yet.</p>}</div><button className="inventory-link" onClick={() => navigate("/inventory")}>Manage inventory <span>→</span></button></article></section>
           <footer className="page-footer"><span>Made with care at Shuddh Dairy Farm <span className="footer-heart">♥</span></span><span>All systems running smoothly <i className="live-dot"/></span></footer>
         </div>
       </main>
       {notice && <div className="toast" role="status">✦ &nbsp;{notice}</div>}
+      {entryMenuOpen && <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEntryMenuOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 20, display: "grid", placeItems: "center", padding: 20, background: "#10251dcc" }}><section role="dialog" aria-modal="true" aria-labelledby="new-entry-title" style={{ width: "min(520px,100%)", padding: 24, borderRadius: 14, background: "#fff", boxShadow: "0 20px 60px #10251d55" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}><div><span className="eyebrow">QUICK ACTIONS</span><h2 id="new-entry-title" style={{ margin: "8px 0 0" }}>What would you like to add?</h2></div><button type="button" aria-label="Close new entry menu" onClick={() => setEntryMenuOpen(false)}>×</button></div><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10 }}>{entryChoices.map((choice) => <button key={choice.path} type="button" onClick={() => navigate(choice.path)} style={{ padding: 14, border: "1px solid #e2e9df", borderRadius: 8, background: "#f8faf7", color: "#304336", textAlign: "left", cursor: "pointer" }}>＋ {choice.label}</button>)}</div></section></div>}
     </div>
   );
 }

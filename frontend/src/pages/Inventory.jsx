@@ -1,14 +1,7 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useApi, useApiList } from "../api";
 import "./Inventory.css";
-
-const products = [
-  { id: "milk", name: "Fresh cow milk", category: "Milk", unit: "L", opening: 850, reorderAt: 250, purchaseRate: 42, saleRate: 60 },
-  { id: "curd", name: "Fresh curd", category: "Cultured dairy", unit: "kg", opening: 120, reorderAt: 35, purchaseRate: 56, saleRate: 80 },
-  { id: "paneer", name: "Paneer", category: "Dairy products", unit: "kg", opening: 55, reorderAt: 15, purchaseRate: 320, saleRate: 420 },
-  { id: "ghee", name: "Pure ghee", category: "Dairy products", unit: "kg", opening: 28, reorderAt: 10, purchaseRate: 520, saleRate: 650 },
-  { id: "butter", name: "White butter", category: "Dairy products", unit: "kg", opening: 40, reorderAt: 12, purchaseRate: 380, saleRate: 480 },
-];
 
 const movementTypes = ["Purchase", "Sale", "Production", "Wastage", "Adjustment"];
 
@@ -17,28 +10,6 @@ function localDateValue() {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
-}
-
-function createInitialTransactions() {
-  const today = localDateValue();
-  return [
-    { id: 1, date: today, productId: "milk", type: "Purchase", quantity: 120, note: "Morning supplier delivery" },
-    { id: 2, date: today, productId: "milk", type: "Sale", quantity: 188, note: "Retail and route dispatch" },
-    { id: 3, date: today, productId: "milk", type: "Wastage", quantity: 4, note: "Spillage during handling" },
-    { id: 4, date: today, productId: "milk", type: "Adjustment", quantity: 2, note: "Physical stock count" },
-    { id: 5, date: today, productId: "curd", type: "Production", quantity: 36, note: "Morning production batch" },
-    { id: 6, date: today, productId: "curd", type: "Sale", quantity: 27, note: "Retail and route dispatch" },
-    { id: 7, date: today, productId: "curd", type: "Wastage", quantity: 1, note: "Quality check rejection" },
-    { id: 8, date: today, productId: "paneer", type: "Production", quantity: 12, note: "Morning production batch" },
-    { id: 9, date: today, productId: "paneer", type: "Sale", quantity: 14, note: "Retail and route dispatch" },
-    { id: 10, date: today, productId: "paneer", type: "Wastage", quantity: 0.5, note: "Quality check rejection" },
-    { id: 11, date: today, productId: "paneer", type: "Adjustment", quantity: -1, note: "Physical stock count" },
-    { id: 12, date: today, productId: "ghee", type: "Production", quantity: 6, note: "Morning production batch" },
-    { id: 13, date: today, productId: "ghee", type: "Sale", quantity: 3, note: "Retail and route dispatch" },
-    { id: 14, date: today, productId: "butter", type: "Production", quantity: 8, note: "Morning production batch" },
-    { id: 15, date: today, productId: "butter", type: "Sale", quantity: 11, note: "Retail and route dispatch" },
-    { id: 16, date: today, productId: "butter", type: "Wastage", quantity: 0.5, note: "Quality check rejection" },
-  ];
 }
 
 function stockImpact(transaction) {
@@ -70,17 +41,44 @@ function formatDate(date) {
 
 export default function Inventory() {
   const navigate = useNavigate();
-  const [transactions, setTransactions] = useState(createInitialTransactions);
+  const [searchParams] = useSearchParams();
+  const { request } = useApi();
+  const { data: apiProducts, reload: reloadProducts, error: productsError } = useApiList("products");
+  const { data: apiMovements, reload: reloadMovements, error: movementsError } = useApiList("stock-movements");
+  const products = useMemo(() => apiProducts.map((product) => ({
+    ...product,
+    opening: Number(product.opening_stock),
+    reorderAt: Number(product.reorder_at),
+    purchaseRate: Number(product.purchase_rate),
+    saleRate: Number(product.sale_rate),
+  })), [apiProducts]);
+  const transactions = useMemo(() => apiMovements.map((movement) => ({
+    ...movement,
+    productId: movement.product,
+    type: movement.movement_type,
+    quantity: Number(movement.quantity),
+  })), [apiMovements]);
   const [filter, setFilter] = useState("All");
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(searchParams.get("new") === "movement");
+  const [productFormOpen, setProductFormOpen] = useState(searchParams.get("new") === "product");
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState({
     type: "Purchase",
-    productId: products[0].id,
+    productId: "",
     quantity: "",
     date: localDateValue(),
     note: "",
   });
+  const [productForm, setProductForm] = useState({
+    name: "",
+    category: "",
+    unit: "L",
+    opening_stock: "",
+    reorder_at: "",
+    purchase_rate: "",
+    sale_rate: "",
+  });
+
 
   const today = localDateValue();
   const productStock = useMemo(() => products.map((product) => {
@@ -106,7 +104,7 @@ export default function Inventory() {
       adjustment,
       stockValue: closing * product.saleRate,
     };
-  }), [transactions]);
+  }), [products, transactions]);
 
   const todayTransactions = transactions.filter((transaction) => transaction.date === today);
   const todayPurchases = todayTransactions
@@ -128,10 +126,11 @@ export default function Inventory() {
     .slice()
     .sort((left, right) => right.date.localeCompare(left.date) || right.id - left.id);
 
-  function recordMovement(event) {
+  async function recordMovement(event) {
     event.preventDefault();
     const quantity = Number(form.quantity);
-    const product = products.find((item) => item.id === form.productId);
+    const selectedProductId = form.productId || String(products[0]?.id ?? "");
+    const product = products.find((item) => String(item.id) === selectedProductId);
 
     if (!Number.isFinite(quantity) || quantity === 0 || !product) {
       setNotice("Enter a valid non-zero quantity and product.");
@@ -150,20 +149,47 @@ export default function Inventory() {
       return;
     }
 
-    setTransactions((current) => [
-      {
-        id: Date.now(),
-        date: form.date,
-        productId: product.id,
-        type: form.type,
-        quantity,
-        note: form.note.trim() || `${form.type} recorded`,
-      },
-      ...current,
-    ]);
-    setNotice(`${form.type} recorded for ${product.name}.`);
-    setForm((current) => ({ ...current, quantity: "", note: "" }));
-    setFormOpen(false);
+    try {
+      await request("stock-movements", {
+        method: "POST",
+        body: JSON.stringify({
+          product: product.id,
+          date: form.date,
+          movement_type: form.type,
+          quantity,
+          note: form.note.trim(),
+        }),
+      });
+      await reloadMovements();
+      setNotice(`${form.type} recorded for ${product.name}.`);
+      setForm((current) => ({ ...current, quantity: "", note: "" }));
+      setFormOpen(false);
+    } catch (error) {
+      setNotice(error.message);
+    }
+  }
+
+  async function addProduct(event) {
+    event.preventDefault();
+    try {
+      await request("products", {
+        method: "POST",
+        body: JSON.stringify({
+          ...productForm,
+          opening_stock: Number(productForm.opening_stock || 0),
+          reorder_at: Number(productForm.reorder_at || 0),
+          purchase_rate: Number(productForm.purchase_rate || 0),
+          sale_rate: Number(productForm.sale_rate || 0),
+          is_active: true,
+        }),
+      });
+      await reloadProducts();
+      setProductForm({ name: "", category: "", unit: "L", opening_stock: "", reorder_at: "", purchase_rate: "", sale_rate: "" });
+      setProductFormOpen(false);
+      setNotice("Product added.");
+    } catch (error) {
+      setNotice(error.message);
+    }
   }
 
   return (
@@ -175,10 +201,32 @@ export default function Inventory() {
           <h1>Inventory</h1>
           <p className="inventory-subtitle">Track stock from opening balance through every movement to closing stock.</p>
         </div>
-        <button className="inventory-primary-button" type="button" onClick={() => { setNotice(""); setFormOpen((open) => !open); }}>
-          {formOpen ? "Close form" : "+ Record movement"}
-        </button>
+        <div>
+          <button className="inventory-primary-button" type="button" onClick={() => { setNotice(""); setProductFormOpen((open) => !open); }}>
+            {productFormOpen ? "Close product form" : "+ Add product"}
+          </button>
+          <button className="inventory-primary-button" type="button" onClick={() => { setNotice(""); setFormOpen((open) => !open); }}>
+            {formOpen ? "Close movement form" : "+ Record movement"}
+          </button>
+        </div>
       </header>
+      {(productsError || movementsError) && <p role="alert">{productsError || movementsError}</p>}
+
+      {productFormOpen && (
+        <section className="movement-form-card" aria-labelledby="product-form-title">
+          <div className="inventory-section-heading"><div><span className="inventory-eyebrow">PRODUCT CATALOG</span><h2 id="product-form-title">Add a product</h2></div></div>
+          <form className="movement-form" onSubmit={addProduct}>
+            <label>Name<input value={productForm.name} onChange={(event) => setProductForm({ ...productForm, name: event.target.value })} maxLength={100} required /></label>
+            <label>Category<input value={productForm.category} onChange={(event) => setProductForm({ ...productForm, category: event.target.value })} maxLength={60} /></label>
+            <label>Unit<input value={productForm.unit} onChange={(event) => setProductForm({ ...productForm, unit: event.target.value })} maxLength={20} required /></label>
+            <label>Opening stock<input type="number" min="0" step="0.01" value={productForm.opening_stock} onChange={(event) => setProductForm({ ...productForm, opening_stock: event.target.value })} /></label>
+            <label>Reorder at<input type="number" min="0" step="0.01" value={productForm.reorder_at} onChange={(event) => setProductForm({ ...productForm, reorder_at: event.target.value })} /></label>
+            <label>Purchase rate<input type="number" min="0" step="0.01" value={productForm.purchase_rate} onChange={(event) => setProductForm({ ...productForm, purchase_rate: event.target.value })} /></label>
+            <label>Sale rate<input type="number" min="0" step="0.01" value={productForm.sale_rate} onChange={(event) => setProductForm({ ...productForm, sale_rate: event.target.value })} /></label>
+            <button className="inventory-primary-button" type="submit">Save product</button>
+          </form>
+        </section>
+      )}
 
       <section className="inventory-summary" aria-label="Inventory summary">
         <article className="inventory-summary-card">
@@ -224,7 +272,8 @@ export default function Inventory() {
             </label>
             <label>
               Product
-              <select value={form.productId} onChange={(event) => setForm({ ...form, productId: event.target.value })}>
+              <select value={form.productId || String(products[0]?.id ?? "")} onChange={(event) => setForm({ ...form, productId: event.target.value })} required>
+                <option value="" disabled>Select a product</option>
                 {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
               </select>
             </label>
@@ -331,9 +380,9 @@ export default function Inventory() {
                 return (
                   <tr key={transaction.id}>
                     <td>{formatDate(transaction.date)}</td>
-                    <td><strong>{product.name}</strong></td>
+                    <td><strong>{product?.name || transaction.product_name}</strong></td>
                     <td><span className={`movement-type ${transaction.type.toLowerCase()}`}>{transaction.type}</span></td>
-                    <td className={incoming ? "positive-stock" : "negative-stock"}>{quantityPrefix}{formatQuantity(Math.abs(transaction.quantity))} {product.unit}</td>
+                    <td className={incoming ? "positive-stock" : "negative-stock"}>{quantityPrefix}{formatQuantity(Math.abs(transaction.quantity))} {product?.unit || ""}</td>
                     <td>{transaction.note}</td>
                   </tr>
                 );

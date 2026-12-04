@@ -10,22 +10,85 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+def _env_bool(name, default):
+    value = os.environ.get(name)
+    if value is None:
+        return default
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-mdn*sjy9@)yfn*))#5&ec%g+e%)hob*c2*_@hn**578wm&6!78'
+    normalized = value.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    raise ImproperlyConfigured(f"{name} must be a boolean value.")
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
 
-ALLOWED_HOSTS = []
+def _env_list(name, default):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+
+    items = [item.strip() for item in value.split(",") if item.strip()]
+    if not items:
+        raise ImproperlyConfigured(f"{name} must contain at least one value.")
+    return items
+
+
+def _env_int(name, default):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+
+    try:
+        result = int(value)
+    except ValueError as error:
+        raise ImproperlyConfigured(f"{name} must be an integer.") from error
+    if result < 0:
+        raise ImproperlyConfigured(f"{name} cannot be negative.")
+    return result
+
+
+DEBUG = _env_bool("DJANGO_DEBUG", False)
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("Set DJANGO_SECRET_KEY in the backend environment.")
+    SECRET_KEY = "django-insecure-local-development-key"
+
+ALLOWED_HOSTS = _env_list(
+    "DJANGO_ALLOWED_HOSTS",
+    ["localhost", "127.0.0.1", "[::1]"],
+)
+CORS_ALLOWED_ORIGINS = _env_list(
+    "DJANGO_CORS_ALLOWED_ORIGINS",
+    ["http://localhost:5173", "http://127.0.0.1:5173"],
+)
+CSRF_TRUSTED_ORIGINS = _env_list(
+    "DJANGO_CSRF_TRUSTED_ORIGINS",
+    CORS_ALLOWED_ORIGINS,
+)
+
+SECURE_SSL_REDIRECT = _env_bool("DJANGO_SECURE_SSL_REDIRECT", not DEBUG)
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_HSTS_SECONDS = _env_int(
+    "DJANGO_SECURE_HSTS_SECONDS",
+    0 if DEBUG else 31_536_000,
+)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool(
+    "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS",
+    False,
+)
+SECURE_HSTS_PRELOAD = _env_bool("DJANGO_SECURE_HSTS_PRELOAD", False)
 
 
 # Application definition
@@ -37,10 +100,34 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
+    'corsheaders',
+    'dairy',
 ]
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'dairy.authentication.ClerkJWTAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        (
+            'rest_framework.permissions.AllowAny'
+            if DEBUG else 'rest_framework.permissions.IsAuthenticated'
+        ),
+    ],
+}
+CLERK_ISSUER = os.environ.get("CLERK_ISSUER", "").rstrip("/")
+CLERK_JWKS_URL = os.environ.get("CLERK_JWKS_URL", "")
+CLERK_ALLOWED_USER_IDS = {
+    user_id.strip()
+    for user_id in os.environ.get("CLERK_ALLOWED_USER_IDS", "").split(",")
+    if user_id.strip()
+}
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -50,6 +137,7 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = 'backend.urls'
+CORS_ALLOW_CREDENTIALS = True
 
 TEMPLATES = [
     {
@@ -117,11 +205,39 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+MAILER_BACKEND = os.environ.get(
+    "DJANGO_EMAIL_BACKEND",
+    (
+        "django.core.mail.backends.console.EmailBackend"
+        if DEBUG else "django.core.mail.backends.smtp.EmailBackend"
+    ),
+)
+EMAIL_OPTIONS = {}
+if MAILER_BACKEND == "django.core.mail.backends.smtp.EmailBackend":
+    email_port = _env_int("DJANGO_EMAIL_PORT", 587)
+    if not 1 <= email_port <= 65535:
+        raise ImproperlyConfigured("DJANGO_EMAIL_PORT must be between 1 and 65535.")
+
+    use_tls = _env_bool("DJANGO_EMAIL_USE_TLS", not DEBUG)
+    use_ssl = _env_bool("DJANGO_EMAIL_USE_SSL", False)
+    if use_tls and use_ssl:
+        raise ImproperlyConfigured(
+            "DJANGO_EMAIL_USE_TLS and DJANGO_EMAIL_USE_SSL cannot both be true."
+        )
+
+    EMAIL_OPTIONS = {
+        "host": os.environ.get("DJANGO_EMAIL_HOST", ""),
+        "port": email_port,
+        "username": os.environ.get("DJANGO_EMAIL_USERNAME", ""),
+        "password": os.environ.get("DJANGO_EMAIL_PASSWORD", ""),
+        "use_tls": use_tls,
+        "use_ssl": use_ssl,
+        "timeout": _env_int("DJANGO_EMAIL_TIMEOUT", 10),
+    }
 
 MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+    "default": {
+        "BACKEND": MAILER_BACKEND,
+        "OPTIONS": EMAIL_OPTIONS,
     },
 }

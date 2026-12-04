@@ -24,3 +24,7 @@
 .clerk-primary-button:hover {
   background: #96c2a2 !important;
 }
+
+.clerk-footer-action {
+  display: none !important;
+}

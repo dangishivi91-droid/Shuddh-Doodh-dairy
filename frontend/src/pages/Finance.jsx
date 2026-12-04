@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useApi, useApiList } from "../api";
 import "./Finance.css";
 
 const transactionTypes = [
@@ -16,37 +17,6 @@ function localDateValue(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
-}
-
-function currentMonthDate(daysBack) {
-  const now = new Date();
-  const date = new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - daysBack));
-  return localDateValue(date);
-}
-
-function createInitialTransactions() {
-  return [
-    { id: 1, date: localDateValue(), type: "Sale invoice", party: "Anita Sharma", amount: 6000 },
-    { id: 2, date: localDateValue(), type: "Customer receipt", party: "Anita Sharma", amount: 3000, method: "UPI" },
-    { id: 3, date: localDateValue(), type: "Customer receipt", party: "Manoj Patel", amount: 2000, method: "Cash" },
-    { id: 4, date: localDateValue(), type: "Vendor bill", party: "Rajesh Kumar", amount: 3000 },
-    { id: 5, date: localDateValue(), type: "Vendor payment", party: "Rajesh Kumar", amount: 1500, method: "Bank" },
-    { id: 6, date: localDateValue(), type: "Expense", party: "Fuel and delivery", amount: 1800, method: "Cash" },
-    { id: 7, date: currentMonthDate(2), type: "Sale invoice", party: "Sita Rao", amount: 3200 },
-    { id: 8, date: currentMonthDate(3), type: "Customer receipt", party: "Sita Rao", amount: 1500, method: "Bank" },
-    { id: 9, date: currentMonthDate(4), type: "Vendor bill", party: "Morning milk intake", amount: 2200 },
-    { id: 10, date: currentMonthDate(5), type: "Vendor payment", party: "Morning milk intake", amount: 1400, method: "UPI" },
-    { id: 11, date: currentMonthDate(6), type: "Expense", party: "Packaging supplies", amount: 1250, method: "UPI" },
-    { id: 12, date: currentMonthDate(8), type: "Sale invoice", party: "Pooja Shah", amount: 2600 },
-    { id: 13, date: currentMonthDate(10), type: "Vendor bill", party: "Feed and supplies", amount: 1800 },
-    { id: 14, date: currentMonthDate(11), type: "Customer receipt", party: "Pooja Shah", amount: 2400, method: "UPI" },
-    { id: 15, date: currentMonthDate(12), type: "Vendor payment", party: "Feed and supplies", amount: 1200, method: "Cash" },
-    { id: 16, date: currentMonthDate(14), type: "Expense", party: "Utilities", amount: 3200, method: "Bank" },
-    { id: 17, date: currentMonthDate(17), type: "Sale invoice", party: "Route customers", amount: 5500 },
-    { id: 18, date: currentMonthDate(18), type: "Vendor bill", party: "Dairy ingredients", amount: 1200 },
-    { id: 19, date: currentMonthDate(20), type: "Customer receipt", party: "Route customers", amount: 4000, method: "Cash" },
-    { id: 20, date: currentMonthDate(23), type: "Expense", party: "Equipment repairs", amount: 950, method: "Cash" },
-  ];
 }
 
 function formatCurrency(value) {
@@ -75,11 +45,22 @@ function isOutflow(type) {
 
 export default function Finance() {
   const navigate = useNavigate();
-  const [transactions, setTransactions] = useState(createInitialTransactions);
+  const [searchParams] = useSearchParams();
+  const { request } = useApi();
+  const {
+    data: apiTransactions,
+    reload: reloadTransactions,
+    error: transactionsError,
+  } = useApiList("transactions");
+  const transactions = apiTransactions.map((transaction) => ({
+    ...transaction,
+    type: transaction.transaction_type,
+    amount: Number(transaction.amount),
+  }));
   const [period, setPeriod] = useState("Daily");
   const [selectedDate, setSelectedDate] = useState(localDateValue());
   const [selectedMonth, setSelectedMonth] = useState(localDateValue().slice(0, 7));
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(searchParams.get("new") === "1");
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState({
     type: "Customer receipt",
@@ -88,6 +69,7 @@ export default function Finance() {
     method: "Cash",
     date: localDateValue(),
   });
+
 
   const startDate = period === "Daily" ? selectedDate : `${selectedMonth}-01`;
   const endDate = period === "Daily"
@@ -139,7 +121,7 @@ export default function Finance() {
     .slice()
     .sort((left, right) => right.date.localeCompare(left.date) || right.id - left.id);
 
-  function recordTransaction(event) {
+  async function recordTransaction(event) {
     event.preventDefault();
     const amount = Number(form.amount);
     if (!form.party.trim() || !Number.isFinite(amount) || amount <= 0) {
@@ -147,18 +129,24 @@ export default function Finance() {
       return;
     }
 
-    const transaction = {
-      id: Date.now(),
-      date: form.date,
-      type: form.type,
-      party: form.party.trim(),
-      amount,
-      ...(form.type !== "Sale invoice" && form.type !== "Vendor bill" ? { method: form.method } : {}),
-    };
-    setTransactions((current) => [transaction, ...current]);
-    setNotice(`${form.type} recorded.`);
-    setForm((current) => ({ ...current, party: "", amount: "" }));
-    setFormOpen(false);
+    try {
+      await request("transactions", {
+        method: "POST",
+        body: JSON.stringify({
+          date: form.date,
+          transaction_type: form.type,
+          party: form.party.trim(),
+          amount,
+          method: form.type !== "Sale invoice" && form.type !== "Vendor bill" ? form.method : "",
+        }),
+      });
+      await reloadTransactions();
+      setNotice(`${form.type} recorded.`);
+      setForm((current) => ({ ...current, party: "", amount: "" }));
+      setFormOpen(false);
+    } catch (error) {
+      setNotice(error.message);
+    }
   }
 
   const periodLabel = period === "Daily"
@@ -195,6 +183,7 @@ export default function Finance() {
         </label>
         <span className="finance-period-label">{periodLabel}</span>
       </section>
+      {transactionsError && <p role="alert">{transactionsError}</p>}
 
       <section className="finance-summary" aria-label={`${period} financial summary`}>
         <article className="finance-summary-card">

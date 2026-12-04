@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useApi, useApiList } from "../api";
 import "./Collection.css";
 
 const milkTypes = ["Cow milk", "Buffalo milk"];
@@ -10,29 +11,6 @@ function localDateValue(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
-}
-
-function currentMonthDate(daysBack) {
-  const now = new Date();
-  const date = new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - daysBack));
-  return localDateValue(date);
-}
-
-function createInitialRecords() {
-  return [
-    { id: 1, date: localDateValue(), shift: "Morning", vendor: "Rajesh Kumar", milkType: "Cow milk", quantity: 126, fat: 4.2, snf: 8.6, temperature: 4.2, result: "Passed" },
-    { id: 2, date: localDateValue(), shift: "Morning", vendor: "Sita Devi", milkType: "Buffalo milk", quantity: 84, fat: 6.5, snf: 9.0, temperature: 4.5, result: "Passed" },
-    { id: 3, date: localDateValue(), shift: "Morning", vendor: "Mohan Lal", milkType: "Cow milk", quantity: 98, fat: 3.8, snf: 8.3, temperature: 5.1, result: "Passed" },
-    { id: 4, date: localDateValue(), shift: "Evening", vendor: "Rajesh Kumar", milkType: "Cow milk", quantity: 102, fat: 4.1, snf: 8.5, temperature: 4.8, result: "Passed" },
-    { id: 5, date: localDateValue(), shift: "Evening", vendor: "Asha Patel", milkType: "Buffalo milk", quantity: 68, fat: 5.8, snf: 8.8, temperature: 7.2, result: "Needs review" },
-    { id: 6, date: currentMonthDate(1), shift: "Morning", vendor: "Sita Devi", milkType: "Buffalo milk", quantity: 91, fat: 6.2, snf: 8.9, temperature: 4.6, result: "Passed" },
-    { id: 7, date: currentMonthDate(3), shift: "Morning", vendor: "Rajesh Kumar", milkType: "Cow milk", quantity: 118, fat: 4.0, snf: 8.5, temperature: 4.7, result: "Passed" },
-    { id: 8, date: currentMonthDate(5), shift: "Evening", vendor: "Mohan Lal", milkType: "Cow milk", quantity: 87, fat: 3.6, snf: 8.2, temperature: 5.4, result: "Needs review" },
-    { id: 9, date: currentMonthDate(8), shift: "Morning", vendor: "Asha Patel", milkType: "Buffalo milk", quantity: 73, fat: 5.9, snf: 8.7, temperature: 5.0, result: "Passed" },
-    { id: 10, date: currentMonthDate(12), shift: "Evening", vendor: "Rajesh Kumar", milkType: "Cow milk", quantity: 96, fat: 4.1, snf: 8.4, temperature: 4.9, result: "Passed" },
-    { id: 11, date: currentMonthDate(16), shift: "Morning", vendor: "Sita Devi", milkType: "Buffalo milk", quantity: 82, fat: 6.0, snf: 8.8, temperature: 6.3, result: "Passed" },
-    { id: 12, date: currentMonthDate(20), shift: "Evening", vendor: "Mohan Lal", milkType: "Cow milk", quantity: 76, fat: 3.4, snf: 8.1, temperature: 9.1, result: "Rejected" },
-  ];
 }
 
 function formatQuantity(value) {
@@ -74,11 +52,23 @@ function summarizeRecords(records, key, labelFor) {
 
 export default function Collection() {
   const navigate = useNavigate();
-  const [records, setRecords] = useState(createInitialRecords);
+  const [searchParams] = useSearchParams();
+  const { request } = useApi();
+  const { data: apiRecords, reload: reloadRecords, error: recordsError } = useApiList("collections");
+  const { data: vendors, reload: reloadVendors, error: vendorsError } = useApiList("vendors");
+  const records = apiRecords.map((record) => ({
+    ...record,
+    vendor: record.vendor_name,
+    milkType: record.milk_type,
+    quantity: Number(record.quantity),
+    fat: Number(record.fat),
+    snf: Number(record.snf),
+    temperature: Number(record.temperature),
+  }));
   const [period, setPeriod] = useState("Daily");
   const [selectedDate, setSelectedDate] = useState(localDateValue());
   const [selectedMonth, setSelectedMonth] = useState(localDateValue().slice(0, 7));
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(searchParams.get("new") === "1");
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState({
     vendor: "",
@@ -90,7 +80,9 @@ export default function Collection() {
     snf: "",
     temperature: "",
     result: "Passed",
+    ratePerLitre: "",
   });
+
 
   const scopedRecords = useMemo(() => records.filter((record) => (
     period === "Daily"
@@ -121,7 +113,7 @@ export default function Collection() {
     (left, right) => right.date.localeCompare(left.date) || right.id - left.id,
   );
 
-  function recordIntake(event) {
+  async function recordIntake(event) {
     event.preventDefault();
     const quantity = Number(form.quantity);
     const fat = Number(form.fat);
@@ -135,18 +127,39 @@ export default function Collection() {
       return;
     }
 
-    setRecords((current) => [{
-      ...form,
-      id: Date.now(),
-      vendor: form.vendor.trim(),
-      quantity,
-      fat,
-      snf,
-      temperature,
-    }, ...current]);
-    setNotice(`Intake saved for ${form.vendor.trim()}.`);
-    setForm((current) => ({ ...current, vendor: "", quantity: "", fat: "", snf: "", temperature: "" }));
-    setFormOpen(false);
+    try {
+      const vendorName = form.vendor.trim();
+      const currentVendors = await reloadVendors();
+      let vendor = currentVendors.find((item) => item.name.toLowerCase() === vendorName.toLowerCase());
+      if (!vendor) {
+        vendor = await request("vendors", {
+          method: "POST",
+          body: JSON.stringify({ name: vendorName, milk_type: form.milkType }),
+        });
+      }
+
+      await request("collections", {
+        method: "POST",
+        body: JSON.stringify({
+          vendor: vendor.id,
+          date: form.date,
+          shift: form.shift,
+          milk_type: form.milkType,
+          quantity,
+          fat,
+          snf,
+          temperature,
+          result: form.result,
+          rate_per_litre: Number(form.ratePerLitre || 0),
+        }),
+      });
+      await Promise.all([reloadRecords(), reloadVendors()]);
+      setNotice(`Intake saved for ${vendorName}.`);
+      setForm((current) => ({ ...current, vendor: "", quantity: "", fat: "", snf: "", temperature: "", ratePerLitre: "" }));
+      setFormOpen(false);
+    } catch (error) {
+      setNotice(error.message);
+    }
   }
 
   const periodLabel = period === "Daily"
@@ -183,6 +196,7 @@ export default function Collection() {
         </label>
         <span className="collection-period-label">{periodLabel}</span>
       </section>
+      {(recordsError || vendorsError) && <p role="alert">{recordsError || vendorsError}</p>}
 
       <section className="collection-summary" aria-label={`${period} collection summary`}>
         <article className="collection-summary-card">
@@ -217,13 +231,14 @@ export default function Collection() {
             <div><span className="collection-eyebrow">VENDOR INTAKE & TESTING</span><h2>Record milk collection</h2></div>
           </div>
           <form className="collection-form" onSubmit={recordIntake}>
-            <label>Vendor<input value={form.vendor} onChange={(event) => setForm({ ...form, vendor: event.target.value })} placeholder="Vendor name" maxLength={70} required /></label>
+            <label>Vendor<input list="collection-vendors" value={form.vendor} onChange={(event) => setForm({ ...form, vendor: event.target.value })} placeholder="Vendor name" maxLength={100} required /><datalist id="collection-vendors">{vendors.map((vendor) => <option key={vendor.id} value={vendor.name} />)}</datalist></label>
             <label>Milk type<select value={form.milkType} onChange={(event) => setForm({ ...form, milkType: event.target.value })}>{milkTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
             <label>Quantity (L)<input type="number" min="0.1" step="0.1" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} required /></label>
             <label>Shift<select value={form.shift} onChange={(event) => setForm({ ...form, shift: event.target.value })}><option>Morning</option><option>Evening</option></select></label>
             <label>Fat (%)<input type="number" min="0" max="20" step="0.1" value={form.fat} onChange={(event) => setForm({ ...form, fat: event.target.value })} required /></label>
             <label>SNF (%)<input type="number" min="0" max="20" step="0.1" value={form.snf} onChange={(event) => setForm({ ...form, snf: event.target.value })} required /></label>
             <label>Temperature (°C)<input type="number" min="-5" max="40" step="0.1" value={form.temperature} onChange={(event) => setForm({ ...form, temperature: event.target.value })} required /></label>
+            <label>Rate per litre<input type="number" min="0" step="0.01" value={form.ratePerLitre} onChange={(event) => setForm({ ...form, ratePerLitre: event.target.value })} /></label>
             <label>Test result<select value={form.result} onChange={(event) => setForm({ ...form, result: event.target.value })}>{qualityResults.map((result) => <option key={result}>{result}</option>)}</select></label>
             <label className="collection-date-field">Collection date<input type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required /></label>
             <button className="collection-primary-button" type="submit">Save intake</button>

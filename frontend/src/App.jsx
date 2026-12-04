@@ -1,5 +1,4 @@
-import { lazy, Suspense } from 'react'
-import Signupform from './Components/Signupform'
+import { lazy, Suspense, useEffect } from 'react'
 import AppLayout from './Components/AppLayout'
 import Home from './pages/Home'
 import Inventory from './pages/Inventory'
@@ -8,16 +7,23 @@ import Collection from './pages/Collection'
 import Finance from './pages/Finance'
 import Customer from './pages/CustomerDetails'
 import Vendor from './pages/vendorDetails'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom'
 
 const Manager = lazy(() => import('./pages/Manager'))
 
 export default function App() {
+  useEffect(() => {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+
+    navigator.serviceWorker.register('/sw.js').catch((error) => {
+      console.error('Service worker registration failed:', error)
+    })
+  }, [])
+
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Signupform />} />
-        <Route path="/signup" element={<Signupform mode="sign-up" />} />
+        <Route path="/" element={<Navigate to="/home" replace />} />
         <Route element={<AppLayout />}>
           <Route path="/home" element={<Home />} />
           <Route path="/inventory" element={<Inventory />} />
@@ -32,7 +38,7 @@ export default function App() {
           <Route path="/customer" element={<Customer />} />
           <Route path="/vendor" element={<Vendor />} />
         </Route>
-        <Route path="*" element={<Signupform />} />
+        <Route path="*" element={<Navigate to="/home" replace />} />
       </Routes>
     </BrowserRouter>
   )

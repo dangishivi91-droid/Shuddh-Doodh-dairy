@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useApi, useApiList } from "../api";
 import "./Manager.css";
 
 const modules = [
@@ -10,20 +11,6 @@ const modules = [
     { id: "finance", label: "Finance" },
     { id: "collection", label: "Collection" },
     { id: "inventory", label: "Inventory" },
-];
-
-const initialTeam = [
-    { id: "staff-1", name: "Aarav Patel", role: "Operations lead", status: "Active", permissions: ["home", "collection", "sales", "inventory"] },
-    { id: "staff-2", name: "Meera Shah", role: "Accounts", status: "Active", permissions: ["home", "customer", "vendor", "finance"] },
-    { id: "staff-3", name: "Rohan Kumar", role: "Dairy supervisor", status: "Active", permissions: ["home", "collection", "inventory"] },
-    { id: "staff-4", name: "Kavita Rao", role: "Delivery coordinator", status: "Paused", permissions: ["home", "customer", "sales"] },
-];
-
-const initialTasks = [
-    { id: "task-1", title: "Verify morning milk intake", module: "collection", assigneeId: "staff-1", due: "Today · 10:30 AM", status: "In progress" },
-    { id: "task-2", title: "Reconcile yesterday's UPI receipts", module: "finance", assigneeId: "staff-2", due: "Today · 12:00 PM", status: "Needs review" },
-    { id: "task-3", title: "Check cold-room stock levels", module: "inventory", assigneeId: "staff-3", due: "Today · 02:00 PM", status: "Not started" },
-    { id: "task-4", title: "Confirm route delivery changes", module: "sales", assigneeId: "staff-4", due: "Today · 03:00 PM", status: "Complete" },
 ];
 
 const taskStatuses = ["Not started", "In progress", "Needs review", "Complete"];
@@ -44,8 +31,19 @@ function getModuleLabel(moduleId) {
 
 export default function Manager() {
     const navigate = useNavigate();
-    const [team, setTeam] = useState(initialTeam);
-    const [tasks, setTasks] = useState(initialTasks);
+    const { request } = useApi();
+    const { data: apiTeam, reload: reloadTeam, error: teamError } = useApiList("team-members");
+    const { data: apiTasks, reload: reloadTasks, error: tasksError } = useApiList("tasks");
+    const team = useMemo(() => apiTeam.map((member) => ({
+        ...member,
+        id: String(member.id),
+        status: member.is_active ? "Active" : "Paused",
+    })), [apiTeam]);
+    const tasks = useMemo(() => apiTasks.map((task) => ({
+        ...task,
+        id: String(task.id),
+        assigneeId: task.assignee ? String(task.assignee) : "",
+    })), [apiTasks]);
     const [activeMember, setActiveMember] = useState(null);
     const [permissionDraft, setPermissionDraft] = useState([]);
     const [memberFormOpen, setMemberFormOpen] = useState(false);
@@ -80,26 +78,34 @@ export default function Manager() {
             : [...current, moduleId]);
     }
 
-    function savePermissions(event) {
+    async function savePermissions(event) {
         event.preventDefault();
         if (!activeMember || permissionDraft.length === 0) {
             setNotice("Assign at least one workspace area before saving.");
             return;
         }
 
-        setTeam((current) => current.map((member) => (
-            member.id === activeMember.id ? { ...member, permissions: permissionDraft } : member
-        )));
-        setTasks((current) => current.map((task) => {
-            const assignee = team.find((member) => member.id === task.assigneeId);
-            if (assignee?.id !== activeMember.id || permissionDraft.includes(task.module)) return task;
-            return { ...task, assigneeId: "" };
-        }));
-        setActiveMember(null);
-        setNotice(`Workspace access updated for ${activeMember.name}.`);
+        try {
+            await request(`team-members/${activeMember.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ permissions: permissionDraft }),
+            });
+            const tasksToUnassign = tasks.filter((task) => (
+                task.assigneeId === activeMember.id && !permissionDraft.includes(task.module)
+            ));
+            await Promise.all(tasksToUnassign.map((task) => request(`tasks/${task.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ assignee: null }),
+            })));
+            await Promise.all([reloadTeam(), reloadTasks()]);
+            setActiveMember(null);
+            setNotice(`Workspace access updated for ${activeMember.name}.`);
+        } catch (error) {
+            setNotice(error.message);
+        }
     }
 
-    function addMember(event) {
+    async function addMember(event) {
         event.preventDefault();
         const name = memberForm.name.trim();
         if (!name || memberForm.permissions.length === 0) {
@@ -107,19 +113,26 @@ export default function Manager() {
             return;
         }
 
-        setTeam((current) => [...current, {
-            id: `staff-${Date.now()}`,
-            name,
-            role: memberForm.role,
-            status: "Active",
-            permissions: memberForm.permissions,
-        }]);
-        setMemberForm({ name: "", role: roles[0], permissions: ["home"] });
-        setMemberFormOpen(false);
-        setNotice(`${name} added to the team.`);
+        try {
+            await request("team-members", {
+                method: "POST",
+                body: JSON.stringify({
+                    name,
+                    role: memberForm.role,
+                    is_active: true,
+                    permissions: memberForm.permissions,
+                }),
+            });
+            await reloadTeam();
+            setMemberForm({ name: "", role: roles[0], permissions: ["home"] });
+            setMemberFormOpen(false);
+            setNotice(`${name} added to the team.`);
+        } catch (error) {
+            setNotice(error.message);
+        }
     }
 
-    function addTask(event) {
+    async function addTask(event) {
         event.preventDefault();
         const title = taskForm.title.trim();
         const assignee = team.find((member) => member.id === taskForm.assigneeId);
@@ -128,49 +141,76 @@ export default function Manager() {
             return;
         }
 
-        setTasks((current) => [{
-            id: `task-${Date.now()}`,
-            title,
-            module: taskForm.module,
-            assigneeId: assignee.id,
-            due: taskForm.due || "No due time",
-            status: "Not started",
-        }, ...current]);
-        setTaskForm({ title: "", module: modules[0].id, assigneeId: "", due: "" });
-        setTaskFormOpen(false);
-        setNotice(`Task assigned to ${assignee.name}.`);
+        try {
+            await request("tasks", {
+                method: "POST",
+                body: JSON.stringify({
+                    title,
+                    module: taskForm.module,
+                    assignee: Number(assignee.id),
+                    due: taskForm.due || "No due time",
+                    status: "Not started",
+                }),
+            });
+            await reloadTasks();
+            setTaskForm({ title: "", module: modules[0].id, assigneeId: "", due: "" });
+            setTaskFormOpen(false);
+            setNotice(`Task assigned to ${assignee.name}.`);
+        } catch (error) {
+            setNotice(error.message);
+        }
     }
 
-    function toggleMemberStatus(member) {
+    async function toggleMemberStatus(member) {
         const nextStatus = member.status === "Active" ? "Paused" : "Active";
-        setTeam((current) => current.map((person) => (
-            person.id === member.id ? { ...person, status: nextStatus } : person
-        )));
-        setTasks((current) => current.map((task) => (
-            task.assigneeId === member.id && nextStatus === "Paused"
-                ? { ...task, assigneeId: "" }
-                : task
-        )));
-        setNotice(`${member.name} is now ${nextStatus.toLowerCase()}.`);
+        try {
+            await request(`team-members/${member.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ is_active: nextStatus === "Active" }),
+            });
+            if (nextStatus === "Paused") {
+                const assignedTasks = tasks.filter((task) => task.assigneeId === member.id);
+                await Promise.all(assignedTasks.map((task) => request(`tasks/${task.id}`, {
+                    method: "PATCH",
+                    body: JSON.stringify({ assignee: null }),
+                })));
+            }
+            await Promise.all([reloadTeam(), reloadTasks()]);
+            setNotice(`${member.name} is now ${nextStatus.toLowerCase()}.`);
+        } catch (error) {
+            setNotice(error.message);
+        }
     }
 
-    function updateTaskStatus(taskId, taskStatus) {
-        setTasks((current) => current.map((task) => (
-            task.id === taskId ? { ...task, status: taskStatus } : task
-        )));
+    async function updateTaskStatus(taskId, taskStatus) {
+        try {
+            await request(`tasks/${taskId}`, {
+                method: "PATCH",
+                body: JSON.stringify({ status: taskStatus }),
+            });
+            await reloadTasks();
+        } catch (error) {
+            setNotice(error.message);
+        }
     }
 
-    function updateTaskAssignee(task, assigneeId) {
+    async function updateTaskAssignee(task, assigneeId) {
         const assignee = team.find((member) => member.id === assigneeId);
         if (assignee && (assignee.status !== "Active" || !assignee.permissions.includes(task.module))) {
             setNotice("That team member does not have access to this workspace area.");
             return;
         }
 
-        setTasks((current) => current.map((item) => (
-            item.id === task.id ? { ...item, assigneeId } : item
-        )));
-        setNotice(assignee ? `Task reassigned to ${assignee.name}.` : "Task marked as unassigned.");
+        try {
+            await request(`tasks/${task.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ assignee: assigneeId ? Number(assigneeId) : null }),
+            });
+            await reloadTasks();
+            setNotice(assignee ? `Task reassigned to ${assignee.name}.` : "Task marked as unassigned.");
+        } catch (error) {
+            setNotice(error.message);
+        }
     }
 
     function updateTaskModule(moduleId) {
@@ -222,6 +262,7 @@ export default function Manager() {
                 </article>
             </section>
 
+            {(teamError || tasksError) && <p role="alert">{teamError || tasksError}</p>}
             {notice && <div className="manager-notice" role="status">{notice}</div>}
 
             <section className="manager-panel" aria-labelledby="team-access-title">
