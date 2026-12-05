@@ -12,11 +12,8 @@ from .views import (
     TeamMemberViewSet,
     VendorViewSet,
     api_home,
-    login_view,
-    logout_view,
-    register,
-    user_profile,
 )
+from .auth_views import login_view, logout_view, register, user_profile
 router = DefaultRouter()
 router.register("customers", CustomerViewSet)
 router.register("vendors", VendorViewSet)
