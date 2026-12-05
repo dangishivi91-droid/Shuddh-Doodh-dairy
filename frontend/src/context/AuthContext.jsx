@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react';
+import { API_BASE_URL } from '../apiConfig';
 
 const AuthContext = createContext(null);
 
@@ -23,7 +24,7 @@ export function AuthProvider({ children }) {
   const signup = async (formData) => {
     try {
       setError('');
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/customers/`, {
+      const response = await fetch(`${API_BASE_URL}/api/customers/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -36,7 +37,8 @@ export function AuthProvider({ children }) {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.detail || 'Signup failed. Please try again.');
+        const message = errorData.detail || Object.values(errorData).flat().join(' ');
+        throw new Error(message || `Signup failed (${response.status}). Please try again.`);
       }
 
       const customer = await response.json();
@@ -63,13 +65,14 @@ export function AuthProvider({ children }) {
   const login = async (formData) => {
     try {
       setError('');
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/customers/`, {
+      const response = await fetch(`${API_BASE_URL}/api/customers/`, {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' },
       });
 
       if (!response.ok) {
-        throw new Error('Failed to load customers.');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || `Failed to load customers (${response.status}).`);
       }
 
       const customers = await response.json();

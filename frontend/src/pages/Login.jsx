@@ -1,91 +1,54 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import './Signup.css'
 
 export default function Login() {
-  const navigate = useNavigate();
-  const { login, error: authError } = useAuth();
-  const [form, setForm] = useState({ name: '', phone: '', email: '' });
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate()
+  const { login, error: authError } = useAuth()
+  const [form, setForm] = useState({ name: '', phone: '' })
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    setError('');
-    setLoading(true);
-
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setError('')
+    setLoading(true)
     try {
-      await login({ name: form.name.trim(), phone: form.phone.trim(), email: form.email.trim() });
-      navigate('/home');
+      await login({ name: form.name.trim(), phone: form.phone.trim() })
+      navigate('/home', { replace: true })
     } catch (err) {
-      setError(err.message || authError || 'Login failed. Please try again.');
+      setError(err?.message || 'Login failed. Please try again.')
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
+  }
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <div className="auth-header">
+    <main className="auth-page">
+      <section className="auth-card">
+        <header className="auth-header">
           <div className="auth-logo">SD</div>
-          <h1>Welcome Back</h1>
-          <p>Sign in to your Shuddh Dairy account</p>
-        </div>
-
-        {(error || authError) && (
-          <div className="auth-error">{error || authError}</div>
-        )}
-
+          <h1>Welcome back</h1>
+          <p>Sign in with the name and phone number on your account</p>
+        </header>
+        {(error || authError) && <div className="auth-error" role="alert">{error || authError}</div>}
         <form className="auth-form" onSubmit={handleSubmit}>
           <div className="form-group">
-            <label>Full Name</label>
-            <input
-              type="text"
-              placeholder="Enter your name"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              required
-              autoComplete="name"
-            />
+            <label htmlFor="login-name">Full Name</label>
+            <input id="login-name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} autoComplete="name" required />
           </div>
-
           <div className="form-group">
-            <label>Phone Number</label>
-            <input
-              type="tel"
-              placeholder="Enter your phone number"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              required
-              autoComplete="tel"
-              maxLength="20"
-            />
+            <label htmlFor="login-phone">Phone Number</label>
+            <input id="login-phone" type="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} autoComplete="tel" required />
           </div>
-
-          <div className="form-group">
-            <label>Email (optional)</label>
-            <input
-              type="email"
-              placeholder="Enter your email"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              autoComplete="email"
-            />
-          </div>
-
-          <button type="submit" className="auth-button" disabled={loading}>
-            {loading ? 'Signing in...' : 'Sign In'}
-          </button>
+          <button className="auth-button" type="submit" disabled={loading}>{loading ? 'Signing in...' : 'Sign in'}</button>
         </form>
-
-        <div className="auth-footer">
-          <p>Don't have an account?</p>
-          <button type="button" className="auth-link" onClick={() => navigate('/signup')}>
-            Create an account
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+        <footer className="auth-footer">
+          <p>New to Shuddh Dairy?</p>
+          <button className="auth-link" type="button" onClick={() => navigate('/signup')}>Create an account</button>
+        </footer>
+      </section>
+    </main>
+  )
 }

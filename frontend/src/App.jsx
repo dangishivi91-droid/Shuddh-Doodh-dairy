@@ -12,37 +12,51 @@ import Signup from './pages/Signup'
 import InstallPrompt from './Components/InstallPrompt'
 import './Components/InstallPrompt.css'
 import { AuthProvider, useAuth } from './context/AuthContext'
-import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Navigate, Routes, Route, Outlet } from 'react-router-dom'
 
 const Manager = lazy(() => import('./pages/Manager'))
 
-function ProtectedRoute({ children }) {
+function ProtectedRoute() {
   const { loading, isAuthenticated } = useAuth()
-  if (loading || !isAuthenticated) {
+
+  if (loading) {
+    return (
+      <div className="app-auth-loading" role="status">
+        Checking login...
+      </div>
+    )
+  }
+
+  if (!isAuthenticated) {
     return <Navigate to="/login" replace />
   }
-  return children
+
+  return <Outlet />
 }
 
 export default function App() {
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return
 
-    navigator.serviceWorker.register('/sw.js').then((registration) => {
-      console.log('Service worker registered:', registration.scope)
-    }).catch((error) => {
-      console.error('Service worker registration failed:', error)
-    })
+    navigator.serviceWorker.register('/sw.js')
+      .then((registration) => {
+        console.log('Service worker registered:', registration.scope)
+      })
+      .catch((error) => {
+        console.error('Service worker registration failed:', error)
+      })
   }, [])
 
   return (
     <AuthProvider>
       <BrowserRouter>
         <InstallPrompt />
+
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
-          <Route path="/" element={<Navigate to="/home" replace />} />
+          <Route path="/" element={<Navigate to="/login" replace />} />
+
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
               <Route path="/home" element={<Home />} />
@@ -50,15 +64,27 @@ export default function App() {
               <Route path="/sales" element={<Sales />} />
               <Route path="/collection" element={<Collection />} />
               <Route path="/finance" element={<Finance />} />
-              <Route path="/manager" element={
-                <Suspense fallback={<div className="app-auth-loading" role="status">Loading manager tools...</div>}>
-                  <Manager />
-                </Suspense>
-              } />
+
+              <Route
+                path="/manager"
+                element={
+                  <Suspense
+                    fallback={
+                      <div className="app-auth-loading" role="status">
+                        Loading manager tools...
+                      </div>
+                    }
+                  >
+                    <Manager />
+                  </Suspense>
+                }
+              />
+
               <Route path="/customer" element={<Customer />} />
               <Route path="/vendor" element={<Vendor />} />
             </Route>
           </Route>
+
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </BrowserRouter>

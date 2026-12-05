@@ -63,14 +63,14 @@ export default function AppSidebar({ user, onLogout }) {
           <p>Our farm support team is here for you.</p>
           <span>Ask your farm administrator</span>
         </div>
-        <div className="app-sidebar-profile" onClick={onLogout} style={{ cursor: "pointer" }}>
+        <div className="app-sidebar-profile">
           <span className="app-sidebar-avatar">{user ? initials(user.name) : "SF"}</span>
           <span className="app-sidebar-profile-copy">
             <strong>{user ? user.name : "Farm User"}</strong>
             <small>Local workspace</small>
           </span>
         </div>
-        <button className="app-sidebar-logout" onClick={onLogout} title="Sign out">
+        <button className="app-sidebar-logout" type="button" onClick={onLogout} title="Sign out">
           Sign out
         </button>
       </div>
