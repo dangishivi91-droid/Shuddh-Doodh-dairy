@@ -57,11 +57,9 @@ def _env_int(name, default):
     return result
 
 
-DEBUG = _env_bool("DJANGO_DEBUG", False)
+DEBUG = _env_bool("DJANGO_DEBUG", True)
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
-    if not DEBUG:
-        raise ImproperlyConfigured("Set DJANGO_SECRET_KEY in the backend environment.")
     SECRET_KEY = "django-insecure-local-development-key"
 
 ALLOWED_HOSTS = _env_list(

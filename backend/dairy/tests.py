@@ -69,15 +69,19 @@ class APIAuthenticationTests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
 
-    def test_clerk_allowlist_is_not_required_when_api_is_public(self):
+    def test_clerk_user_not_on_allowlist_is_denied(self):
+        self.authorize("user_not_allowed")
+
         response = self.client.get("/api/customers/")
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 403)
 
-    def test_expired_clerk_token_does_not_block_public_api(self):
+    def test_expired_clerk_token_is_rejected(self):
+        self.authorize(exp=datetime.now(timezone.utc) - timedelta(minutes=1))
+
         response = self.client.get("/api/customers/")
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 401)
 
     def test_authenticated_collection_creation_persists_to_database(self):
         self.authorize()

@@ -24,10 +24,11 @@ function formatQuantity(value) {
 export default function HomePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { data: customers, error: customersError } = useApiList("customers");
+  const { data: customers, error: customersError, loading: customersLoading } = useApiList("customers");
+  const { data: vendors, error: vendorsError, loading: vendorsLoading } = useApiList("vendors");
   const { data: apiCollections, error: collectionsError } = useApiList("collections");
   const { data: transactions, error: transactionsError } = useApiList("transactions");
-  const { data: products, error: productsError } = useApiList("products");
+  const { data: products, error: productsError, loading: productsLoading } = useApiList("products");
   const { data: movements, error: movementsError } = useApiList("stock-movements");
   const active = "Overview";
   const [notice, setNotice] = useState("");
@@ -75,15 +76,17 @@ export default function HomePage() {
       tone: record.result === "Passed" ? "green" : "amber",
       initials: (record.vendor_name || "V").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase(),
     }));
-  const apiError = customersError || collectionsError || transactionsError || productsError || movementsError;
-  const searchResults = search.trim()
+  const apiError = customersError || vendorsError || collectionsError || transactionsError || productsError || movementsError;
+  const searchLoading = customersLoading || vendorsLoading || productsLoading;
+  const searchTerm = search.trim().toLocaleLowerCase();
+  const searchResults = searchTerm
     ? [
-      ...customers.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
+      ...customers.filter((item) => item.name.toLocaleLowerCase().includes(searchTerm))
         .map((item) => ({ id: item.id, name: item.name, type: "Customer", path: `/customer?id=${item.id}` })),
-      ...products.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
+      ...vendors.filter((item) => item.name.toLocaleLowerCase().includes(searchTerm))
+        .map((item) => ({ id: item.id, name: item.name, type: "Vendor", path: `/vendor?id=${item.id}` })),
+      ...products.filter((item) => item.name.toLocaleLowerCase().includes(searchTerm))
         .map((item) => ({ id: item.id, name: item.name, type: "Product", path: "/inventory" })),
-      ...apiCollections.filter((item) => (item.vendor_name || "").toLowerCase().includes(search.trim().toLowerCase()))
-        .map((item) => ({ id: item.id, name: item.vendor_name, type: "Vendor", path: `/vendor?id=${item.vendor}` })),
     ].slice(0, 6)
     : [];
   const entryChoices = [
@@ -116,7 +119,7 @@ export default function HomePage() {
     <div className="sd-shell">
       <style>{styles}</style>
       <main className="sd-main" id="home">
-        <header className="topbar"><div className="crumb">Shuddh Farm <span>/</span> <b>{active}</b></div><div className="top-actions"><div style={{ position: "relative" }}><label className="searchbox"><span>⌕</span><input aria-label="Search" placeholder="Search customers, products..." value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && searchResults[0]) navigate(searchResults[0].path); }} /><kbd>↵</kbd></label>{search.trim() && <div role="listbox" aria-label="Search results" style={{ position: "absolute", zIndex: 5, top: "calc(100% + 6px)", left: 0, right: 0, background: "#fff", border: "1px solid #e7ece5", borderRadius: 8, boxShadow: "0 8px 24px #16352c20", overflow: "hidden" }}>{searchResults.length ? searchResults.map((item) => <button key={`${item.type}-${item.id}`} type="button" onClick={() => navigate(item.path)} style={{ width: "100%", display: "flex", justifyContent: "space-between", padding: "10px 12px", border: 0, borderBottom: "1px solid #eef1ec", background: "#fff", cursor: "pointer", textAlign: "left" }}><span>{item.name}</span><small>{item.type}</small></button>) : <p style={{ padding: "10px 12px", margin: 0 }}>No matching records.</p>}</div>}</div><button className="icon-button notification" aria-label="Notifications" onClick={() => notify("You’re all caught up!")}>♧<i /></button><span className="top-divider"/><div className="today-label"><span className="calendar-icon">▦</span><span>{todayLabel}</span></div></div></header>
+        <header className="topbar"><div className="crumb">Shuddh Farm <span>/</span> <b>{active}</b></div><div className="top-actions"><div style={{ position: "relative" }}><label className="searchbox"><span>⌕</span><input aria-label="Search" placeholder="Search customers, vendors, products..." value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && searchResults[0]) { navigate(searchResults[0].path); setSearch(""); } if (event.key === "Escape") setSearch(""); }} /><kbd>↵</kbd></label>{search.trim() && <div role="listbox" aria-label="Search results" style={{ position: "absolute", zIndex: 5, top: "calc(100% + 6px)", left: 0, right: 0, background: "#fff", border: "1px solid #e7ece5", borderRadius: 8, boxShadow: "0 8px 24px #16352c20", overflow: "hidden" }}>{searchResults.length ? searchResults.map((item) => <button key={`${item.type}-${item.id}`} type="button" onClick={() => { navigate(item.path); setSearch(""); }} style={{ width: "100%", display: "flex", justifyContent: "space-between", padding: "10px 12px", border: 0, borderBottom: "1px solid #eef1ec", background: "#fff", cursor: "pointer", textAlign: "left" }}><span>{item.name}</span><small>{item.type}</small></button>) : <p role="status" style={{ padding: "10px 12px", margin: 0 }}>{searchLoading ? "Searching records..." : "No matching records."}</p>}</div>}</div><button className="icon-button notification" aria-label="Notifications" onClick={() => notify("You’re all caught up!")}>♧<i /></button><span className="top-divider"/><div className="today-label"><span className="calendar-icon">▦</span><span>{todayLabel}</span></div></div></header>
         <div className="page-content">
           {apiError && <p role="alert">{apiError}</p>}
           <section className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> YOUR FARM AT A GLANCE</div><h1>Good morning, there <span className="wave">✦</span></h1><p className="welcome-copy">A fresh day on the farm. Here’s what’s happening today.</p></div><button className="primary-button" onClick={() => setEntryMenuOpen(true)}><span>＋</span> New entry</button></section>
