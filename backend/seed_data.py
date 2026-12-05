@@ -1,0 +1,137 @@
+"""Seed initial dairy data for local development."""
+import os
+import django
+
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backend.settings')
+os.environ.setdefault('DJANGO_SECRET_KEY', 'dev-secret-key-for-seeding-only')
+os.environ.setdefault('DJANGO_DEBUG', 'true')
+
+django.setup()
+
+from dairy.models import (
+    Customer, Vendor, CollectionRecord, Product,
+    Delivery, StockMovement, FinanceTransaction,
+    TeamMember, Task,
+)
+
+from datetime import date, timedelta
+
+print("Seeding Shuddh Doodh Dairy data...")
+
+customers = [
+    {"name": "Ramesh Patel", "phone": "9876543210", "address": "North Street, Village A", "joined_on": date(2024, 1, 15)},
+    {"name": "Sita Devi", "phone": "9876543211", "address": "East Road, Village B", "joined_on": date(2024, 2, 10)},
+    {"name": "Mohan Kumar", "phone": "9876543212", "address": "West Lane, Village C", "joined_on": date(2024, 3, 5)},
+    {"name": "Lakshmi Bai", "phone": "9876543213", "address": "South Colony, Village D", "joined_on": date(2024, 3, 20)},
+    {"name": "Arjun Singh", "phone": "9876543214", "address": "Central Market, Village E", "joined_on": date(2024, 4, 1)},
+]
+for c in customers:
+    Customer.objects.get_or_create(name=c["name"], defaults=c)
+print(f"Customers: {Customer.objects.count()}")
+
+vendors = [
+    {"name": "Gopal Dairy Farm", "phone": "9123456780", "village": "Green Valley", "milk_type": "Cow milk", "joined_on": date(2024, 1, 5)},
+    {"name": "Hari Milk Supply", "phone": "9123456781", "village": "River Side", "milk_type": "Buffalo milk", "joined_on": date(2024, 1, 12)},
+    {"name": "Ravi Fresh Milk", "phone": "9123456782", "village": "Hill Top", "milk_type": "Cow milk", "joined_on": date(2024, 2, 1)},
+    {"name": "Suresh Dairy", "phone": "9123456783", "village": "Lake View", "milk_type": "Buffalo milk", "joined_on": date(2024, 2, 15)},
+]
+for v in vendors:
+    Vendor.objects.get_or_create(name=v["name"], defaults=v)
+print(f"Vendors: {Vendor.objects.count()}")
+
+products = [
+    {"name": "Toned Milk", "category": "Milk", "unit": "Litre", "opening_stock": 50, "reorder_at": 10, "purchase_rate": 42, "sale_rate": 55},
+    {"name": "Full Cream Milk", "category": "Milk", "unit": "Litre", "opening_stock": 30, "reorder_at": 8, "purchase_rate": 55, "sale_rate": 70},
+    {"name": "Curd", "category": "Dairy", "unit": "Kg", "opening_stock": 20, "reorder_at": 5, "purchase_rate": 35, "sale_rate": 48},
+    {"name": "Paneer", "category": "Dairy", "unit": "Kg", "opening_stock": 15, "reorder_at": 4, "purchase_rate": 220, "sale_rate": 300},
+    {"name": "Butter", "category": "Dairy", "unit": "Kg", "opening_stock": 10, "reorder_at": 3, "purchase_rate": 450, "sale_rate": 550},
+    {"name": "Ghee", "category": "Dairy", "unit": "Kg", "opening_stock": 8, "reorder_at": 2, "purchase_rate": 950, "sale_rate": 1100},
+]
+for p in products:
+    Product.objects.get_or_create(name=p["name"], defaults=p)
+print(f"Products: {Product.objects.count()}")
+
+vendor_qs = list(Vendor.objects.all())
+today = date.today()
+collections_data = [
+    {"vendor": vendor_qs[0], "date": today, "shift": "Morning", "milk_type": "Cow milk", "quantity": 45.5, "fat": 4.2, "snf": 8.5, "temperature": 4.0, "result": "Passed", "rate_per_litre": 42.0},
+    {"vendor": vendor_qs[1], "date": today, "shift": "Morning", "milk_type": "Buffalo milk", "quantity": 38.0, "fat": 6.5, "snf": 9.2, "temperature": 4.5, "result": "Passed", "rate_per_litre": 55.0},
+    {"vendor": vendor_qs[2], "date": today, "shift": "Evening", "milk_type": "Cow milk", "quantity": 42.0, "fat": 4.0, "snf": 8.3, "temperature": 5.0, "result": "Passed", "rate_per_litre": 42.0},
+    {"vendor": vendor_qs[0], "date": today - timedelta(days=1), "shift": "Morning", "milk_type": "Cow milk", "quantity": 48.0, "fat": 4.3, "snf": 8.6, "temperature": 3.8, "result": "Passed", "rate_per_litre": 42.0},
+    {"vendor": vendor_qs[3], "date": today - timedelta(days=1), "shift": "Evening", "milk_type": "Buffalo milk", "quantity": 35.5, "fat": 6.8, "snf": 9.0, "temperature": 4.2, "result": "Needs review", "rate_per_litre": 55.0},
+]
+for c in collections_data:
+    CollectionRecord.objects.get_or_create(
+        vendor=c["vendor"], date=c["date"], shift=c["shift"],
+        defaults={k: v for k, v in c.items() if k not in ("vendor", "date", "shift")}
+    )
+print(f"Collection records: {CollectionRecord.objects.count()}")
+
+product_qs = list(Product.objects.all())
+movements_data = [
+    {"product": product_qs[0], "date": today, "movement_type": "Purchase", "quantity": 100, "note": "Morning dairy supply"},
+    {"product": product_qs[1], "date": today, "movement_type": "Purchase", "quantity": 60, "note": "Fresh cream stock"},
+    {"product": product_qs[0], "date": today, "movement_type": "Sale", "quantity": 25.5, "note": "Customer deliveries"},
+    {"product": product_qs[2], "date": today, "movement_type": "Production", "quantity": 15, "note": "Curd from toned milk"},
+    {"product": product_qs[3], "date": today - timedelta(days=1), "movement_type": "Sale", "quantity": 8, "note": "Paneer orders"},
+]
+for m in movements_data:
+    StockMovement.objects.get_or_create(
+        product=m["product"], date=m["date"], movement_type=m["movement_type"],
+        defaults={"quantity": m["quantity"], "note": m["note"]}
+    )
+print(f"Stock movements: {StockMovement.objects.count()}")
+
+deliveries_data = [
+    {"customer": Customer.objects.get(name="Ramesh Patel"), "product": product_qs[0], "date": today, "quantity": 2.0, "area": "North", "route": "Route 1", "status": "Delivered"},
+    {"customer": Customer.objects.get(name="Sita Devi"), "product": product_qs[0], "date": today, "quantity": 1.5, "area": "East", "route": "Route 2", "status": "Delivered"},
+    {"customer": Customer.objects.get(name="Mohan Kumar"), "product": product_qs[1], "date": today, "quantity": 1.0, "area": "West", "route": "Route 3", "status": "Extra"},
+    {"customer": Customer.objects.get(name="Lakshmi Bai"), "product": product_qs[2], "date": today - timedelta(days=1), "quantity": 0.5, "area": "South", "route": "Route 4", "status": "Delivered"},
+    {"customer": Customer.objects.get(name="Arjun Singh"), "product": product_qs[0], "date": today - timedelta(days=1), "quantity": 2.0, "area": "Central", "route": "Route 1", "status": "Skipped"},
+]
+for d in deliveries_data:
+    Delivery.objects.get_or_create(
+        customer=d["customer"], product=d["product"], date=d["date"],
+        defaults={k: v for k, v in d.items() if k not in ("customer", "product", "date")}
+    )
+print(f"Deliveries: {Delivery.objects.count()}")
+
+finance_data = [
+    {"date": today, "transaction_type": "Sale invoice", "party": "Ramesh Patel", "amount": 140.00, "method": "Cash", "note": "Milk delivery"},
+    {"date": today, "transaction_type": "Customer receipt", "party": "Ramesh Patel", "amount": 140.00, "method": "Cash", "note": "Payment received"},
+    {"date": today - timedelta(days=1), "transaction_type": "Sale invoice", "party": "Sita Devi", "amount": 105.00, "method": "UPI", "note": "Milk delivery"},
+    {"date": today - timedelta(days=1), "transaction_type": "Vendor bill", "party": "Gopal Dairy Farm", "amount": 1911.00, "method": "", "note": "Milk collection"},
+    {"date": today - timedelta(days=2), "transaction_type": "Expense", "party": "Electricity bill", "amount": 500.00, "method": "Bank", "note": "Dairy plant electricity"},
+]
+for f in finance_data:
+    FinanceTransaction.objects.get_or_create(
+        date=f["date"], transaction_type=f["transaction_type"], party=f["party"], amount=f["amount"],
+        defaults={"method": f["method"], "note": f["note"]}
+    )
+print(f"Finance transactions: {FinanceTransaction.objects.count()}")
+
+team_data = [
+    {"name": "Priya Sharma", "role": "Operations lead", "permissions": ["home", "collection", "inventory", "sales"]},
+    {"name": "Amit Verma", "role": "Accounts", "permissions": ["home", "finance", "sales"]},
+    {"name": "Sunita Rao", "role": "Dairy supervisor", "permissions": ["home", "collection", "inventory"]},
+    {"name": "Vikram Joshi", "role": "Delivery coordinator", "permissions": ["home", "sales", "customer"]},
+]
+for t in team_data:
+    TeamMember.objects.get_or_create(name=t["name"], defaults=t)
+print(f"Team members: {TeamMember.objects.count()}")
+
+team_qs = list(TeamMember.objects.all())
+tasks_data = [
+    {"title": "Morning milk collection round", "module": "collection", "assignee": team_qs[0], "due": "Today 8:00 AM", "status": "In progress"},
+    {"title": "Prepare customer invoices", "module": "sales", "assignee": team_qs[1], "due": "Today 5:00 PM", "status": "Not started"},
+    {"title": "Stock quality check", "module": "inventory", "assignee": team_qs[2], "due": "Tomorrow 10:00 AM", "status": "Not started"},
+    {"title": "Route planning for deliveries", "module": "sales", "assignee": team_qs[3], "due": "Today 6:00 PM", "status": "Needs review"},
+]
+for t in tasks_data:
+    Task.objects.get_or_create(
+        title=t["title"], module=t["module"],
+        defaults={"assignee": t["assignee"], "due": t["due"], "status": t["status"]}
+    )
+print(f"Tasks: {Task.objects.count()}")
+
+print("\nSeeding complete! You can now explore the dashboard.")
