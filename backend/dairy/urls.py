@@ -12,6 +12,10 @@ from .views import (
     TeamMemberViewSet,
     VendorViewSet,
     api_home,
+    login_view,
+    logout_view,
+    register,
+    user_profile,
 )
 router = DefaultRouter()
 router.register("customers", CustomerViewSet)
@@ -26,5 +30,9 @@ router.register("tasks", TaskViewSet)
 
 urlpatterns = [
     path("", api_home, name="api-home"),
+    path("auth/register/", register, name="auth-register"),
+    path("auth/login/", login_view, name="auth-login"),
+    path("auth/logout/", logout_view, name="auth-logout"),
+    path("auth/profile/", user_profile, name="auth-profile"),
     path("", include(router.urls)),
 ]
