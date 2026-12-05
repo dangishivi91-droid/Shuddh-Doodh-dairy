@@ -7,11 +7,22 @@ import Collection from './pages/Collection'
 import Finance from './pages/Finance'
 import Customer from './pages/CustomerDetails'
 import Vendor from './pages/vendorDetails'
+import Login from './pages/Login'
+import Signup from './pages/Signup'
 import InstallPrompt from './Components/InstallPrompt'
 import './Components/InstallPrompt.css'
+import { AuthProvider, useAuth } from './context/AuthContext'
 import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom'
 
 const Manager = lazy(() => import('./pages/Manager'))
+
+function ProtectedRoute({ children }) {
+  const { loading, isAuthenticated } = useAuth()
+  if (loading || !isAuthenticated) {
+    return <Navigate to="/login" replace />
+  }
+  return children
+}
 
 export default function App() {
   useEffect(() => {
@@ -25,26 +36,32 @@ export default function App() {
   }, [])
 
   return (
-    <BrowserRouter>
-      <InstallPrompt />
-      <Routes>
-        <Route path="/" element={<Navigate to="/home" replace />} />
-        <Route element={<AppLayout />}>
-          <Route path="/home" element={<Home />} />
-          <Route path="/inventory" element={<Inventory />} />
-          <Route path="/sales" element={<Sales />} />
-          <Route path="/collection" element={<Collection />} />
-          <Route path="/finance" element={<Finance />} />
-          <Route path="/manager" element={
-            <Suspense fallback={<div className="app-auth-loading" role="status">Loading manager tools...</div>}>
-              <Manager />
-            </Suspense>
-          } />
-          <Route path="/customer" element={<Customer />} />
-          <Route path="/vendor" element={<Vendor />} />
-        </Route>
-        <Route path="*" element={<Navigate to="/home" replace />} />
-      </Routes>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <InstallPrompt />
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="/" element={<Navigate to="/home" replace />} />
+          <Route element={<ProtectedRoute />}>
+            <Route element={<AppLayout />}>
+              <Route path="/home" element={<Home />} />
+              <Route path="/inventory" element={<Inventory />} />
+              <Route path="/sales" element={<Sales />} />
+              <Route path="/collection" element={<Collection />} />
+              <Route path="/finance" element={<Finance />} />
+              <Route path="/manager" element={
+                <Suspense fallback={<div className="app-auth-loading" role="status">Loading manager tools...</div>}>
+                  <Manager />
+                </Suspense>
+              } />
+              <Route path="/customer" element={<Customer />} />
+              <Route path="/vendor" element={<Vendor />} />
+            </Route>
+          </Route>
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   )
 }

@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { useApiList } from "../api";
 import "./AppSidebar.css";
 
@@ -13,10 +13,20 @@ const navigation = [
   { label: "Manager", path: "/manager", icon: "♧" },
 ];
 
-export default function AppSidebar() {
+export default function AppSidebar({ user, onLogout }) {
   const { data: customers } = useApiList("customers");
   const { data: vendors } = useApiList("vendors");
-  const counts = { "/customer": customers.length, "/vendor": vendors.length };
+  const counts = { "/customer": customers?.length || 0, "/vendor": vendors?.length || 0 };
+  const navigate = useNavigate();
+
+  const initials = (name) => {
+    return name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("");
+  };
 
   return (
     <aside className="app-sidebar">
@@ -53,10 +63,16 @@ export default function AppSidebar() {
           <p>Our farm support team is here for you.</p>
           <span>Ask your farm administrator</span>
         </div>
-        <div className="app-sidebar-profile">
-          <span className="app-sidebar-avatar">SF</span>
-          <span className="app-sidebar-profile-copy"><strong>Farm User</strong><small>Local workspace</small></span>
+        <div className="app-sidebar-profile" onClick={onLogout} style={{ cursor: "pointer" }}>
+          <span className="app-sidebar-avatar">{user ? initials(user.name) : "SF"}</span>
+          <span className="app-sidebar-profile-copy">
+            <strong>{user ? user.name : "Farm User"}</strong>
+            <small>Local workspace</small>
+          </span>
         </div>
+        <button className="app-sidebar-logout" onClick={onLogout} title="Sign out">
+          Sign out
+        </button>
       </div>
     </aside>
   );

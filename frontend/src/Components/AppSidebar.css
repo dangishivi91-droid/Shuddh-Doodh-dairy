@@ -295,3 +295,21 @@
     font-size: 20px;
   }
 }
+
+.app-sidebar-logout {
+  width: 100%;
+  margin: 14px 1px 0;
+  padding: 10px;
+  border: 1px solid #dce8dd;
+  border-radius: 8px;
+  background: #f7faf6;
+  color: #52775b;
+  font: 600 12px Inter, sans-serif;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.app-sidebar-logout:hover {
+  background: #edf4eb;
+  color: #315d3b;
+}
