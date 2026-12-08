@@ -169,3 +169,39 @@ class Task(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class UserProfile(models.Model):
+    """Role and contact details for a login account.
+
+    The Django ``User.username`` stores the normalised mobile number, so
+    people sign in with phone + password.
+    """
+
+    class Role(models.TextChoices):
+        OWNER = "owner", "Dairy owner"
+        MANAGER = "manager", "Manager"
+        ACCOUNTANT = "accountant", "Accountant"
+        COLLECTION = "collection", "Collection operator"
+        DELIVERY = "delivery", "Delivery staff"
+        CUSTOMER = "customer", "Customer"
+        VENDOR = "vendor", "Vendor"
+
+    user = models.OneToOneField(
+        "auth.User", on_delete=models.CASCADE, related_name="profile"
+    )
+    role = models.CharField(max_length=20, choices=Role.choices, default=Role.CUSTOMER)
+    phone = models.CharField(max_length=20, unique=True)
+    customer = models.OneToOneField(
+        Customer, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="account",
+    )
+    vendor = models.OneToOneField(
+        Vendor, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="account",
+    )
+    preferred_language = models.CharField(max_length=10, default="en")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.phone} ({self.role})"

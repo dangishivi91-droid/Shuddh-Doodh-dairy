@@ -6,7 +6,10 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
-from .models import CollectionRecord, Vendor
+from django.contrib.auth.models import User
+from django.core.cache import cache
+
+from .models import CollectionRecord, Customer, Delivery, Product, UserProfile, Vendor
 
 
 ISSUER = "https://dairy-test.clerk.accounts.dev"
@@ -57,10 +60,10 @@ class APIAuthenticationTests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
 
-    def test_customer_list_is_public(self):
+    def test_customer_list_requires_login(self):
         response = self.client.get("/api/customers/")
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 401)
 
     def test_clerk_token_can_access_customer_list(self):
         self.authorize()
@@ -114,3 +117,119 @@ class APIAuthenticationTests(APITestCase):
         )
 
         self.assertNotIn("Access-Control-Allow-Origin", response.headers)
+
+
+
+PASSWORD = "Strong#Pass123"
+
+
+def make_account(phone, role, customer=None):
+    user = User.objects.create_user(username=phone, password=PASSWORD, first_name=role.title())
+    UserProfile.objects.create(user=user, phone=phone, role=role, customer=customer)
+    return user
+
+
+class PhoneLoginTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+
+    def login(self, phone, password=PASSWORD):
+        return self.client.post("/api/auth/login/", {"phone": phone, "password": password}, format="json")
+
+    def test_customer_signup_creates_linked_customer_and_token(self):
+        response = self.client.post("/api/auth/register/", {
+            "name": "Sita Devi", "phone": "+91 98765 43211", "password": PASSWORD,
+        }, format="json")
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["user"]["role"], "customer")
+        profile = UserProfile.objects.get(phone="9876543211")
+        self.assertEqual(profile.customer.name, "Sita Devi")
+        self.assertTrue(response.data["token"])
+
+    def test_signup_rejects_duplicate_phone_and_weak_password(self):
+        make_account("9876543211", "customer")
+        duplicate = self.client.post("/api/auth/register/", {
+            "name": "X", "phone": "9876543211", "password": PASSWORD}, format="json")
+        weak = self.client.post("/api/auth/register/", {
+            "name": "Y", "phone": "9876543212", "password": "123"}, format="json")
+
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertEqual(weak.status_code, 400)
+
+    def test_login_needs_correct_password(self):
+        make_account("9000000001", "owner")
+
+        self.assertEqual(self.login("9000000001", "wrong-pass").status_code, 401)
+        ok = self.login("9000000001")
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.data["user"]["role"], "owner")
+
+    def test_login_is_rate_limited(self):
+        for _ in range(10):
+            self.login("9000000009", "wrong")
+        self.assertEqual(self.login("9000000009", "wrong").status_code, 429)
+
+    def test_logout_invalidates_token(self):
+        make_account("9000000001", "owner")
+        token = self.login("9000000001").data["token"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
+        self.client.post("/api/auth/logout/")
+
+        self.assertEqual(self.client.get("/api/customers/").status_code, 401)
+
+
+class RolePermissionTests(APITestCase):
+    def use(self, user):
+        self.client.force_authenticate(user)
+
+    def test_customer_cannot_read_staff_data(self):
+        self.use(make_account("9876543210", "customer"))
+
+        self.assertEqual(self.client.get("/api/customers/").status_code, 403)
+        self.assertEqual(self.client.get("/api/transactions/").status_code, 403)
+
+    def test_collection_operator_can_add_collection_but_not_finance(self):
+        self.use(make_account("9000000003", "collection"))
+        vendor = Vendor.objects.create(name="Supplier")
+
+        created = self.client.post("/api/collections/", {
+            "vendor": vendor.id, "date": "2026-12-04", "shift": "Morning",
+            "milk_type": "Cow milk", "quantity": "10", "fat": "4", "snf": "8.5",
+            "temperature": "4"}, format="json")
+
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(self.client.get("/api/transactions/").status_code, 403)
+        self.assertEqual(self.client.post("/api/products/", {"name": "New"}).status_code, 403)
+
+    def test_accountant_can_read_customers_but_not_edit_them(self):
+        self.use(make_account("9000000002", "accountant"))
+
+        self.assertEqual(self.client.get("/api/customers/").status_code, 200)
+        self.assertEqual(self.client.post("/api/customers/", {"name": "X"}).status_code, 403)
+
+    def test_only_owner_or_manager_can_create_staff(self):
+        self.use(make_account("9000000002", "accountant"))
+        denied = self.client.post("/api/auth/staff/", {
+            "name": "New", "phone": "9000000005", "password": PASSWORD, "role": "delivery"})
+        self.assertEqual(denied.status_code, 403)
+
+        self.use(make_account("9000000001", "owner"))
+        created = self.client.post("/api/auth/staff/", {
+            "name": "New", "phone": "9000000005", "password": PASSWORD, "role": "delivery"})
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(UserProfile.objects.get(phone="9000000005").role, "delivery")
+
+    def test_customer_sees_only_own_deliveries(self):
+        mine = Customer.objects.create(name="Ramesh", phone="9876543210")
+        other = Customer.objects.create(name="Other", phone="9876543299")
+        product = Product.objects.create(name="Cow milk")
+        Delivery.objects.create(customer=mine, product=product, date="2026-12-01", quantity=2)
+        Delivery.objects.create(customer=other, product=product, date="2026-12-01", quantity=5)
+        self.use(make_account("9876543210", "customer", customer=mine))
+
+        response = self.client.get("/api/me/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data["deliveries"]), 1)
+        self.assertEqual(response.data["deliveries"][0]["quantity"], "2.00")

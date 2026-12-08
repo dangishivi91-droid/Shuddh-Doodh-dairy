@@ -111,11 +111,11 @@ REST_FRAMEWORK = {
         'rest_framework.authentication.SessionAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
-        (
-            'rest_framework.permissions.AllowAny'
-            if DEBUG else 'rest_framework.permissions.IsAuthenticated'
-        ),
+        'rest_framework.permissions.IsAuthenticated',
     ],
+    'DEFAULT_THROTTLE_RATES': {
+        'auth': os.environ.get('DJANGO_AUTH_THROTTLE_RATE', '10/min'),
+    },
 }
 CLERK_ISSUER = os.environ.get("CLERK_ISSUER", "").rstrip("/")
 CLERK_JWKS_URL = os.environ.get("CLERK_JWKS_URL", "")

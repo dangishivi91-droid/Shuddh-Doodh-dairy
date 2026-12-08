@@ -9,15 +9,17 @@ import Customer from './pages/CustomerDetails'
 import Vendor from './pages/vendorDetails'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
+import MyAccount from './pages/MyAccount'
 import InstallPrompt from './Components/InstallPrompt'
 import './Components/InstallPrompt.css'
-import { AuthProvider, useAuth } from './context/AuthContext'
-import { BrowserRouter, Navigate, Routes, Route, Outlet } from 'react-router-dom'
+import { AuthProvider, canOpen, homeFor, useAuth } from './context/AuthContext'
+import { BrowserRouter, Navigate, Routes, Route, Outlet, useLocation } from 'react-router-dom'
 
 const Manager = lazy(() => import('./pages/Manager'))
 
 function ProtectedRoute() {
-  const { loading, isAuthenticated } = useAuth()
+  const { loading, isAuthenticated, role } = useAuth()
+  const location = useLocation()
 
   if (loading) {
     return (
@@ -31,7 +33,18 @@ function ProtectedRoute() {
     return <Navigate to="/login" replace />
   }
 
+  // Each role only opens its own pages; the backend enforces the same rules.
+  if (!canOpen(role, location.pathname)) {
+    return <Navigate to={homeFor(role)} replace />
+  }
+
   return <Outlet />
+}
+
+function StartPage() {
+  const { loading, isAuthenticated, role } = useAuth()
+  if (loading) return null
+  return <Navigate to={isAuthenticated ? homeFor(role) : '/login'} replace />
 }
 
 export default function App() {
@@ -55,9 +68,10 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
-          <Route path="/" element={<Navigate to="/login" replace />} />
+          <Route path="/" element={<StartPage />} />
 
           <Route element={<ProtectedRoute />}>
+            <Route path="/my" element={<MyAccount />} />
             <Route element={<AppLayout />}>
               <Route path="/home" element={<Home />} />
               <Route path="/inventory" element={<Inventory />} />
@@ -85,7 +99,7 @@ export default function App() {
             </Route>
           </Route>
 
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<StartPage />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

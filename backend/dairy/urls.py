@@ -13,7 +13,15 @@ from .views import (
     VendorViewSet,
     api_home,
 )
-from .auth_views import login_view, logout_view, register, user_profile
+from .auth_views import (
+    change_password,
+    login_view,
+    logout_view,
+    my_account,
+    register,
+    staff_accounts,
+    user_profile,
+)
 router = DefaultRouter()
 router.register("customers", CustomerViewSet)
 router.register("vendors", VendorViewSet)
@@ -31,5 +39,8 @@ urlpatterns = [
     path("auth/login/", login_view, name="auth-login"),
     path("auth/logout/", logout_view, name="auth-logout"),
     path("auth/profile/", user_profile, name="auth-profile"),
+    path("auth/change-password/", change_password, name="auth-change-password"),
+    path("auth/staff/", staff_accounts, name="auth-staff"),
+    path("me/", my_account, name="my-account"),
     path("", include(router.urls)),
 ]

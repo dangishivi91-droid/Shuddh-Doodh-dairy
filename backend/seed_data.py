@@ -134,4 +134,30 @@ for t in tasks_data:
     )
 print(f"Tasks: {Task.objects.count()}")
 
+
+# Demo logins for LOCAL DEVELOPMENT ONLY. Never run this seed on production.
+# Phone numbers: owner 9000000001, accountant 9000000002, collection operator
+# 9000000003, delivery staff 9000000004, customer (Ramesh Patel) 9876543210.
+# Password: SEED_DEMO_PASSWORD env var, or "Demo@12345" by default.
+from django.contrib.auth.models import User
+from dairy.models import UserProfile
+
+DEMO_PASSWORD = os.environ.get("SEED_DEMO_PASSWORD", "Demo@12345")
+demo_accounts = [
+    ("9000000001", "Demo Owner", "owner", None),
+    ("9000000002", "Demo Accountant", "accountant", None),
+    ("9000000003", "Demo Collection Operator", "collection", None),
+    ("9000000004", "Demo Delivery Staff", "delivery", None),
+    ("9876543210", "Ramesh Patel", "customer", Customer.objects.filter(phone="9876543210").first()),
+]
+for phone, name, role, customer in demo_accounts:
+    if User.objects.filter(username=phone).exists():
+        continue
+    user = User.objects.create_user(
+        username=phone, password=DEMO_PASSWORD, first_name=name,
+        is_staff=role == "owner", is_superuser=role == "owner",
+    )
+    UserProfile.objects.create(user=user, phone=phone, role=role, customer=customer)
+print(f"Demo logins: {UserProfile.objects.count()}")
+
 print("\nSeeding complete! You can now explore the dashboard.")

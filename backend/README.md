@@ -21,3 +21,27 @@ For local development in PowerShell, configure backend values from `.env.example
 The API uses the configured Django database. Existing database records are not deleted or seeded as part of this connection.
 
 The local API is open to the running frontend. Add authentication and restrict `DEFAULT_PERMISSION_CLASSES` before exposing this installation outside a trusted local network.
+
+## Login and roles
+
+People sign in with their **mobile number and password**. The API uses DRF token authentication and every endpoint except `/api/` and the sign-in/sign-up endpoints requires a logged-in user, in development too.
+
+Roles (stored on `UserProfile.role`) and what they can do:
+
+| Role | Access |
+|---|---|
+| owner, manager | Everything |
+| accountant | Read all operations data, add/edit finance transactions |
+| collection | Record milk collections, add vendors |
+| delivery | Record deliveries, add walk-in customers |
+| customer | Only `/api/me/` (own deliveries, bills and payments) |
+
+Customers create their own account from the Sign up page. Create the first owner account with:
+
+```powershell
+python manage.py create_account --role owner --name "Owner Name" --phone 98XXXXXXXX
+```
+
+The owner or a manager can then add staff logins through `POST /api/auth/staff/`. Running `seed_data.py` also creates demo logins for local development; the numbers and password are listed at the bottom of that file.
+
+Login and sign-up are rate limited to 10 attempts per minute per IP (`DJANGO_AUTH_THROTTLE_RATE`).

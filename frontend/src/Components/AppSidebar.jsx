@@ -1,5 +1,6 @@
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { useApiList } from "../api";
+import { ROLE_LABELS, canOpen } from "../context/AuthContext";
 import "./AppSidebar.css";
 
 const navigation = [
@@ -14,10 +15,11 @@ const navigation = [
 ];
 
 export default function AppSidebar({ user, onLogout }) {
-  const { data: customers } = useApiList("customers");
-  const { data: vendors } = useApiList("vendors");
+  const role = user?.role;
+  const { data: customers } = useApiList(canOpen(role, "/customer") ? "customers" : null);
+  const { data: vendors } = useApiList(canOpen(role, "/vendor") ? "vendors" : null);
   const counts = { "/customer": customers?.length || 0, "/vendor": vendors?.length || 0 };
-  const navigate = useNavigate();
+  const visibleNavigation = navigation.filter((item) => canOpen(role, item.path));
 
   const initials = (name) => {
     return name
@@ -42,7 +44,7 @@ export default function AppSidebar({ user, onLogout }) {
 
       <p className="app-sidebar-caption">WORKSPACE</p>
       <nav className="app-sidebar-nav" aria-label="Main navigation">
-        {navigation.map((item) => (
+        {visibleNavigation.map((item) => (
           <NavLink
             key={item.path}
             to={item.path}
@@ -67,7 +69,7 @@ export default function AppSidebar({ user, onLogout }) {
           <span className="app-sidebar-avatar">{user ? initials(user.name) : "SF"}</span>
           <span className="app-sidebar-profile-copy">
             <strong>{user ? user.name : "Farm User"}</strong>
-            <small>Local workspace</small>
+            <small>{ROLE_LABELS[role] || "Staff"}</small>
           </span>
         </div>
         <button className="app-sidebar-logout" type="button" onClick={onLogout} title="Sign out">

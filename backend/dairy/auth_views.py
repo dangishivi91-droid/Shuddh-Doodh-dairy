@@ -1,130 +1,214 @@
-"""Authentication views for user registration and login."""
+"""Authentication: phone + password login with DRF tokens, and role info."""
+import re
+
+from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
-from rest_framework.response import Response
 from rest_framework.authtoken.models import Token
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
+
+from .models import Customer, Delivery, FinanceTransaction, UserProfile
+from .permissions import IsOwnerOrManager, get_role
+
+STAFF_ROLE_CHOICES = {
+    UserProfile.Role.MANAGER,
+    UserProfile.Role.ACCOUNTANT,
+    UserProfile.Role.COLLECTION,
+    UserProfile.Role.DELIVERY,
+}
+
+
+class AuthThrottle(AnonRateThrottle):
+    """Limits login/sign-up attempts per IP address."""
+    scope = "auth"
+
+
+def normalise_phone(value):
+    digits = re.sub(r"\D", "", value or "")
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    return digits
+
+
+def serialize_user(user):
+    profile = getattr(user, "profile", None)
+    name = user.get_full_name() or (profile.customer.name if profile and profile.customer else user.username)
+    return {
+        "id": user.id,
+        "name": name,
+        "phone": profile.phone if profile else user.username,
+        "email": user.email,
+        "role": get_role(user),
+        "customer_id": profile.customer_id if profile else None,
+        "vendor_id": profile.vendor_id if profile else None,
+        "preferred_language": profile.preferred_language if profile else "en",
+    }
+
+
+def _password_errors(password, user=None):
+    try:
+        validate_password(password, user)
+    except ValidationError as error:
+        return " ".join(error.messages)
+    return None
 
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([AuthThrottle])
 def register(request):
-    """Register a new user account."""
-    username = request.data.get("username", "").strip()
-    email = request.data.get("email", "").strip()
-    password = request.data.get("password", "")
-    first_name = request.data.get("first_name", "").strip()
-    last_name = request.data.get("last_name", "").strip()
+    """Customer self sign-up. Creates a Customer record linked to the login."""
+    name = (request.data.get("name") or "").strip()
+    phone = normalise_phone(request.data.get("phone"))
+    password = request.data.get("password") or ""
+    email = (request.data.get("email") or "").strip()
+    address = (request.data.get("address") or "").strip()
 
-    if not username or not email or not password:
-        return Response(
-            {"error": "Username, email, and password are required."},
-            status=status.HTTP_400_BAD_REQUEST,
+    if not name or not phone or not password:
+        return Response({"error": "Name, phone and password are required."}, status=400)
+    if len(phone) != 10:
+        return Response({"error": "Enter a valid 10-digit mobile number."}, status=400)
+    if User.objects.filter(username=phone).exists():
+        return Response({"error": "This mobile number is already registered."}, status=400)
+    message = _password_errors(password)
+    if message:
+        return Response({"error": message}, status=400)
+
+    with transaction.atomic():
+        user = User.objects.create_user(
+            username=phone, password=password, email=email, first_name=name[:150]
         )
-
-    if User.objects.filter(username=username).exists():
-        return Response(
-            {"error": "Username already exists."},
-            status=status.HTTP_400_BAD_REQUEST,
+        customer = Customer.objects.create(name=name, phone=phone, address=address)
+        UserProfile.objects.create(
+            user=user, phone=phone, role=UserProfile.Role.CUSTOMER, customer=customer
         )
-
-    if User.objects.filter(email=email).exists():
-        return Response(
-            {"error": "Email already registered."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    user = User.objects.create_user(
-        username=username,
-        email=email,
-        password=password,
-        first_name=first_name,
-        last_name=last_name,
-    )
     token, _ = Token.objects.get_or_create(user=user)
-
     return Response(
-        {
-            "message": "Account created successfully.",
-            "token": token.key,
-            "user": {
-                "id": user.id,
-                "username": user.username,
-                "email": user.email,
-                "first_name": user.first_name,
-                "last_name": user.last_name,
-            },
-        },
+        {"token": token.key, "user": serialize_user(user)},
         status=status.HTTP_201_CREATED,
     )
 
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([AuthThrottle])
 def login_view(request):
-    """Authenticate user and return token."""
-    from django.contrib.auth import authenticate
+    phone = normalise_phone(request.data.get("phone"))
+    password = request.data.get("password") or ""
+    if not phone or not password:
+        return Response({"error": "Mobile number and password are required."}, status=400)
 
-    username = request.data.get("username", "").strip()
-    password = request.data.get("password", "")
-
-    if not username or not password:
-        return Response(
-            {"error": "Username and password are required."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    user = authenticate(username=username, password=password)
+    user = authenticate(username=phone, password=password)
     if not user:
-        return Response(
-            {"error": "Invalid username or password."},
-            status=status.HTTP_401_UNAUTHORIZED,
-        )
+        return Response({"error": "Wrong mobile number or password."}, status=401)
 
     token, _ = Token.objects.get_or_create(user=user)
-
-    return Response(
-        {
-            "message": "Login successful.",
-            "token": token.key,
-            "user": {
-                "id": user.id,
-                "username": user.username,
-                "email": user.email,
-                "first_name": user.first_name,
-                "last_name": user.last_name,
-            },
-        },
-        status=status.HTTP_200_OK,
-    )
+    return Response({"token": token.key, "user": serialize_user(user)})
 
 
 @api_view(["POST"])
+@permission_classes([IsAuthenticated])
 def logout_view(request):
-    """Logout user by deleting their token."""
-    try:
-        request.user.auth_token.delete()
-    except (AttributeError, Token.DoesNotExist):
-        pass
-    return Response(
-        {"message": "Logged out successfully."},
-        status=status.HTTP_200_OK,
-    )
+    Token.objects.filter(user=request.user).delete()
+    return Response({"message": "Logged out."})
+
+
+@api_view(["GET", "PATCH"])
+@permission_classes([IsAuthenticated])
+def user_profile(request):
+    user = request.user
+    if request.method == "PATCH" and hasattr(user, "profile"):
+        language = request.data.get("preferred_language")
+        if language:
+            user.profile.preferred_language = str(language)[:10]
+            user.profile.save(update_fields=["preferred_language"])
+    if not hasattr(user, "username") or user.__class__.__name__ == "ClerkUser":
+        return Response({"user": {"id": user.id, "name": user.id, "role": "owner"}})
+    return Response({"user": serialize_user(user)})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def change_password(request):
+    user = request.user
+    old = request.data.get("old_password") or ""
+    new = request.data.get("new_password") or ""
+    if not user.check_password(old):
+        return Response({"error": "Current password is wrong."}, status=400)
+    message = _password_errors(new, user)
+    if message:
+        return Response({"error": message}, status=400)
+    user.set_password(new)
+    user.save()
+    Token.objects.filter(user=user).delete()
+    token = Token.objects.create(user=user)
+    return Response({"token": token.key})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated, IsOwnerOrManager])
+def staff_accounts(request):
+    """Owner/manager list and create staff logins."""
+    if request.method == "GET":
+        profiles = UserProfile.objects.select_related("user").exclude(
+            role__in=[UserProfile.Role.CUSTOMER, UserProfile.Role.VENDOR]
+        ).order_by("role", "phone")
+        return Response([serialize_user(p.user) | {"is_active": p.user.is_active} for p in profiles])
+
+    name = (request.data.get("name") or "").strip()
+    phone = normalise_phone(request.data.get("phone"))
+    password = request.data.get("password") or ""
+    role = request.data.get("role")
+    if role not in STAFF_ROLE_CHOICES:
+        return Response({"error": "Choose a valid staff role."}, status=400)
+    if role == UserProfile.Role.MANAGER and get_role(request.user) != "owner":
+        return Response({"error": "Only the owner can create managers."}, status=403)
+    if not name or len(phone) != 10:
+        return Response({"error": "Name and a 10-digit mobile number are required."}, status=400)
+    if User.objects.filter(username=phone).exists():
+        return Response({"error": "This mobile number is already registered."}, status=400)
+    message = _password_errors(password)
+    if message:
+        return Response({"error": message}, status=400)
+    with transaction.atomic():
+        user = User.objects.create_user(username=phone, password=password, first_name=name[:150])
+        UserProfile.objects.create(user=user, phone=phone, role=role)
+    return Response(serialize_user(user), status=201)
 
 
 @api_view(["GET"])
-def user_profile(request):
-    """Get current user profile."""
-    return Response(
-        {
-            "user": {
-                "id": request.user.id,
-                "username": request.user.username,
-                "email": request.user.email,
-                "first_name": request.user.first_name,
-                "last_name": request.user.last_name,
-            }
-        },
-        status=status.HTTP_200_OK,
-    )
+@permission_classes([IsAuthenticated])
+def my_account(request):
+    """Self-service data for a customer: own deliveries and bills."""
+    profile = getattr(request.user, "profile", None)
+    if not profile or not profile.customer:
+        return Response({"error": "No customer account is linked to this login."}, status=404)
+    customer = profile.customer
+    deliveries = Delivery.objects.filter(customer=customer).select_related("product").order_by("-date")[:200]
+    transactions = FinanceTransaction.objects.filter(
+        party__iexact=customer.name,
+        transaction_type__in=["Sale invoice", "Customer receipt"],
+    ).order_by("-date")
+    billed = sum(t.amount for t in transactions if t.transaction_type == "Sale invoice")
+    paid = sum(t.amount for t in transactions if t.transaction_type == "Customer receipt")
+    return Response({
+        "customer": {"id": customer.id, "name": customer.name, "phone": customer.phone,
+                     "address": customer.address},
+        "outstanding": str(billed - paid),
+        "deliveries": [
+            {"id": d.id, "date": d.date, "product": d.product.name,
+             "quantity": str(d.quantity), "status": d.status}
+            for d in deliveries
+        ],
+        "transactions": [
+            {"id": t.id, "date": t.date, "type": t.transaction_type,
+             "amount": str(t.amount), "method": t.method}
+            for t in transactions
+        ],
+    })

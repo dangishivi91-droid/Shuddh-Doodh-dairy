@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { API_BASE_URL } from "./apiConfig";
+import { getStoredToken } from "./context/AuthContext";
 
 export function useApi() {
   const request = useCallback(async (resource, options = {}) => {
@@ -7,17 +8,25 @@ export function useApi() {
     if (options.body && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
+    const token = getStoredToken();
+    if (token && !headers.has("Authorization")) {
+      headers.set("Authorization", `Token ${token}`);
+    }
 
     const response = await fetch(`${API_BASE_URL}/api/${resource.replace(/^\/+|\/+$/g, "")}/`, {
       ...options,
       headers,
     });
 
+    if (response.status === 401) {
+      window.dispatchEvent(new Event("sd-auth-expired"));
+    }
+
     if (!response.ok) {
       let detail = `Request failed (${response.status}).`;
       try {
         const body = await response.json();
-        detail = body.detail || Object.values(body).flat().join(" ") || detail;
+        detail = body.detail || body.error || Object.values(body).flat().join(" ") || detail;
       } catch {
         // Keep the HTTP status message when the server does not return JSON.
       }
@@ -33,7 +42,7 @@ export function useApi() {
 export function useApiList(resource) {
   const { request } = useApi();
   const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(resource));
   const [error, setError] = useState("");
 
   const reload = useCallback(async () => {
@@ -56,6 +65,7 @@ export function useApiList(resource) {
 
   useEffect(() => {
     let active = true;
+    if (!resource) return undefined;
     request(resource)
       .then((result) => {
         if (!Array.isArray(result)) {

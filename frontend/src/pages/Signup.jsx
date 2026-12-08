@@ -12,6 +12,8 @@ export default function Signup() {
     phone: '',
     email: '',
     address: '',
+    password: '',
+    confirm: '',
   })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -28,6 +30,10 @@ export default function Signup() {
   const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
+    if (form.password !== form.confirm) {
+      setError('Passwords do not match.')
+      return
+    }
     setLoading(true)
 
     try {
@@ -36,9 +42,10 @@ export default function Signup() {
         phone: form.phone.trim(),
         email: form.email.trim(),
         address: form.address.trim(),
+        password: form.password,
       })
 
-      navigate('/home', { replace: true })
+      navigate('/my', { replace: true })
     } catch (err) {
       setError(err?.message || 'Signup failed. Please try again.')
     } finally {
@@ -52,7 +59,7 @@ export default function Signup() {
         <div className="auth-header">
           <div className="auth-logo">SD</div>
           <h1>Create Account</h1>
-          <p>Join Shuddh Dairy to manage your dairy operations</p>
+          <p>Customer account: see your deliveries and bills</p>
         </div>
 
         {(error || authError) && (
@@ -82,7 +89,7 @@ export default function Signup() {
               id="signup-phone"
               name="phone"
               type="tel"
-              placeholder="Enter your phone number"
+              placeholder="10-digit mobile number"
               value={form.phone}
               onChange={handleChange}
               autoComplete="tel"
@@ -92,7 +99,7 @@ export default function Signup() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="signup-email">Email</label>
+            <label htmlFor="signup-email">Email (optional)</label>
             <input
               id="signup-email"
               name="email"
@@ -101,7 +108,6 @@ export default function Signup() {
               value={form.email}
               onChange={handleChange}
               autoComplete="email"
-              required
             />
           </div>
 
@@ -115,6 +121,35 @@ export default function Signup() {
               value={form.address}
               onChange={handleChange}
               autoComplete="street-address"
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="signup-password">Password</label>
+            <input
+              id="signup-password"
+              name="password"
+              type="password"
+              placeholder="At least 8 characters"
+              value={form.password}
+              onChange={handleChange}
+              autoComplete="new-password"
+              minLength={8}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="signup-confirm">Confirm password</label>
+            <input
+              id="signup-confirm"
+              name="confirm"
+              type="password"
+              value={form.confirm}
+              onChange={handleChange}
+              autoComplete="new-password"
+              minLength={8}
+              required
             />
           </div>
 
