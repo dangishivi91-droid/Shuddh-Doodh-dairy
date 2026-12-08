@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useEffect, useState } from "react";
 import { useApi, useApiList } from "../api";
 import BarChart from "../Components/BarChart";
@@ -55,7 +56,7 @@ function ReportTable({ report, range }) {
   const [sort, setSort] = useState({ key: "", down: false });
   const [page, setPage] = useState(0);
   if (error) return <p className="ops-notice error">{error}</p>;
-  if (!data) return <p className="ops-empty" role="status">Loading…</p>;
+  if (!data) return <p className="ops-empty" role="status"><T>Loading…</T></p>;
 
   const needle = search.toLowerCase();
   let rows = data.rows.filter((r) => !needle || data.columns.some((c) => String(r[c.key] ?? "").toLowerCase().includes(needle)));
@@ -84,13 +85,13 @@ function ReportTable({ report, range }) {
   return (
     <section className="ops-panel">
       <h2>{report.name}</h2>
-      <p className="ops-hint">{range.from} to {range.to} · {rows.length} row(s)</p>
+      <p className="ops-hint">{range.from} <T>to</T> {range.to} · {rows.length} <T>row(s)</T></p>
       <div className="ops-toolbar no-print">
-        <label>Search<input value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} /></label>
-        <button className="ops-btn" type="button" onClick={exportAll}>Export CSV (Excel)</button>
-        <button className="ops-btn" type="button" onClick={() => window.print()}>Print / save PDF</button>
+        <label><T>Search</T><input value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} /></label>
+        <button className="ops-btn" type="button" onClick={exportAll}><T>Export CSV (Excel)</T></button>
+        <button className="ops-btn" type="button" onClick={() => window.print()}><T>Print / save PDF</T></button>
       </div>
-      {rows.length === 0 ? <p className="ops-empty">Nothing in these dates.</p> : (
+      {rows.length === 0 ? <p className="ops-empty"><T>Nothing in these dates.</T></p> : (
         <table className="ops-table">
           <thead><tr>{data.columns.map((c) => (
             <th key={c.key} className={isNumber(c) ? "num" : ""} aria-sort={sort.key === c.key ? (sort.down ? "descending" : "ascending") : "none"}>
@@ -113,9 +114,9 @@ function ReportTable({ report, range }) {
       )}
       {pages > 1 && (
         <div className="ops-actions no-print">
-          <button className="ops-btn" type="button" disabled={current === 0} onClick={() => setPage(current - 1)}>Previous</button>
-          <span>Page {current + 1} of {pages}</span>
-          <button className="ops-btn" type="button" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Next</button>
+          <button className="ops-btn" type="button" disabled={current === 0} onClick={() => setPage(current - 1)}><T>Previous</T></button>
+          <span><T>Page</T> {current + 1} <T>of</T> {pages}</span>
+          <button className="ops-btn" type="button" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}><T>Next</T></button>
         </div>
       )}
     </section>
@@ -142,24 +143,24 @@ export default function Reports() {
     <main className="ops-page">
       <header className="ops-header">
         <div>
-          <p className="ops-eyebrow">REPORTS</p>
-          <h1>Dashboard & reports</h1>
-          <p>Charts and tables built from saved records.</p>
+          <p className="ops-eyebrow"><T>REPORTS</T></p>
+          <h1><T>Dashboard & reports</T></h1>
+          <p><T>Charts and tables built from saved records.</T></p>
         </div>
       </header>
       <section className="ops-panel no-print">
         <div className="ops-toolbar">
-          <label>Report<select value={selected} onChange={(e) => setSelected(e.target.value)}>
+          <label><T>Report</T><select value={selected} onChange={(e) => setSelected(e.target.value)}>
             <option value="charts">Charts</option>
             {groups.map((g) => (
               <optgroup key={g} label={g}>{reports.filter((r) => r.group === g).map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}</optgroup>
             ))}
           </select></label>
-          <label>Period<select value={period} onChange={(e) => choosePeriod(e.target.value)}>
+          <label><T>Period</T><select value={period} onChange={(e) => choosePeriod(e.target.value)}>
             {PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select></label>
-          <label>From<input type="date" value={range.from} onChange={setDate("from")} /></label>
-          <label>To<input type="date" value={range.to} onChange={setDate("to")} /></label>
+          <label><T>From</T><input type="date" value={range.from} onChange={setDate("from")} /></label>
+          <label><T>To</T><input type="date" value={range.to} onChange={setDate("to")} /></label>
         </div>
       </section>
       {report ? <ReportTable key={report.key} report={report} range={range} /> : <Charts range={range} />}

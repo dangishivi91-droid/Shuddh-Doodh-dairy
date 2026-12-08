@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useCallback, useEffect, useState } from "react";
 import { useApi, useApiList } from "../api";
 import { useAuth } from "../context/AuthContext";
@@ -85,24 +86,24 @@ function Subscriptions({ customers, products, canEdit }) {
       {notice}
       {canEdit && (
         <section className="ops-panel">
-          <h2>New subscription</h2>
+          <h2><T>New subscription</T></h2>
           <form className="ops-form" onSubmit={save}>
-            <label>Customer<select required value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })}>
+            <label><T>Customer</T><select required value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })}>
               <option value="">Choose…</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></label>
-            <label>Product<select required value={form.product} onChange={(e) => setForm({ ...form, product: e.target.value })}>
+            <label><T>Product</T><select required value={form.product} onChange={(e) => setForm({ ...form, product: e.target.value })}>
               <option value="">Choose…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name} ({rupees(p.sale_rate)}/{p.unit})</option>)}
             </select></label>
-            <label>Quantity per day<input required type="number" min="0.25" step="0.25" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></label>
-            <label>Special rate (optional)<input type="number" min="0" step="0.01" value={form.rate} placeholder="Product price" onChange={(e) => setForm({ ...form, rate: e.target.value })} /></label>
-            <label>Schedule<select value={form.schedule} onChange={(e) => setForm({ ...form, schedule: e.target.value })}>
+            <label><T>Quantity per day</T><input required type="number" min="0.25" step="0.25" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></label>
+            <label><T>Special rate (optional)</T><input type="number" min="0" step="0.01" value={form.rate} placeholder="Product price" onChange={(e) => setForm({ ...form, rate: e.target.value })} /></label>
+            <label><T>Schedule</T><select value={form.schedule} onChange={(e) => setForm({ ...form, schedule: e.target.value })}>
               {SCHEDULES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select></label>
-            <label>Start date<input required type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} /></label>
-            <label>End date (optional)<input type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} /></label>
+            <label><T>Start date</T><input required type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} /></label>
+            <label><T>End date (optional)</T><input type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} /></label>
             {form.schedule === "weekdays" && (
               <fieldset style={{ border: 0, padding: 0, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <legend style={{ fontSize: 12, color: "#6e7c70", fontWeight: 600 }}>Days</legend>
+                <legend style={{ fontSize: 12, color: "#6e7c70", fontWeight: 600 }}><T>Days</T></legend>
                 {WEEKDAYS.map((d, i) => (
                   <label key={d} style={{ flexDirection: "row", alignItems: "center" }}>
                     <input type="checkbox" checked={form.weekdays.includes(i)}
@@ -111,16 +112,16 @@ function Subscriptions({ customers, products, canEdit }) {
                 ))}
               </fieldset>
             )}
-            <button className="ops-btn primary" type="submit">Add subscription</button>
+            <button className="ops-btn primary" type="submit"><T>Add subscription</T></button>
           </form>
         </section>
       )}
       <section className="ops-panel">
-        <h2>All subscriptions</h2>
+        <h2><T>All subscriptions</T></h2>
         <ExportCsv filename="subscriptions" />
-        {subs.length === 0 ? <p className="ops-empty">No subscriptions yet.</p> : (
+        {subs.length === 0 ? <p className="ops-empty"><T>No subscriptions yet.</T></p> : (
           <table className="ops-table">
-            <thead><tr><th>Customer</th><th>Product</th><th className="num">Qty</th><th className="num">Rate</th><th>Schedule</th><th>From</th><th>Status</th>{canEdit && <th>Actions</th>}</tr></thead>
+            <thead><tr><th><T>Customer</T></th><th><T>Product</T></th><th className="num"><T>Qty</T></th><th className="num"><T>Rate</T></th><th><T>Schedule</T></th><th><T>From</T></th><th><T>Status</T></th>{canEdit && <th><T>Actions</T></th>}</tr></thead>
             <tbody>{subs.map((s) => {
               const pausedNow = s.pauses.some((p) => p.from_date <= today && p.to_date >= today);
               const status = s.status === "active" && pausedNow ? "paused" : s.status;
@@ -132,9 +133,9 @@ function Subscriptions({ customers, products, canEdit }) {
                   <td>{s.start_date}{s.end_date ? ` → ${s.end_date}` : ""}</td>
                   <td><span className={`ops-pill ${status === "active" ? "good" : status === "paused" ? "warn" : "bad"}`}>{status}</span></td>
                   {canEdit && <td><div className="ops-actions">
-                    {s.status !== "cancelled" && <button className="ops-btn" type="button" onClick={() => act(s, "pause")}>Pause</button>}
-                    {s.status !== "cancelled" && (pausedNow || s.status === "paused") && <button className="ops-btn" type="button" onClick={() => act(s, "resume")}>Resume</button>}
-                    {s.status !== "cancelled" && <button className="ops-btn danger" type="button" onClick={() => act(s, "cancel")}>Cancel</button>}
+                    {s.status !== "cancelled" && <button className="ops-btn" type="button" onClick={() => act(s, "pause")}><T>Pause</T></button>}
+                    {s.status !== "cancelled" && (pausedNow || s.status === "paused") && <button className="ops-btn" type="button" onClick={() => act(s, "resume")}><T>Resume</T></button>}
+                    {s.status !== "cancelled" && <button className="ops-btn danger" type="button" onClick={() => act(s, "cancel")}><T>Cancel</T></button>}
                   </div></td>}
                 </tr>
               );
@@ -150,21 +151,21 @@ function InvoicePrint({ invoice, onClose }) {
   return (
     <section className="ops-panel">
       <div className="ops-actions no-print" style={{ justifyContent: "flex-end" }}>
-        <button className="ops-btn" type="button" onClick={() => window.print()}>Print / Save PDF</button>
-        <button className="ops-btn" type="button" onClick={onClose}>Close</button>
+        <button className="ops-btn" type="button" onClick={() => window.print()}><T>Print / Save PDF</T></button>
+        <button className="ops-btn" type="button" onClick={onClose}><T>Close</T></button>
       </div>
-      <h2>Shuddh Doodh Dairy · Bill {invoice.number}</h2>
-      <p>{invoice.customer_name} · Period {invoice.period_start} to {invoice.period_end} · Bill date {invoice.invoice_date} · Due {invoice.due_date}</p>
+      <h2><T>Shuddh Doodh Dairy · Bill</T> {invoice.number}</h2>
+      <p>{invoice.customer_name} <T>· Period</T> {invoice.period_start} <T>to</T> {invoice.period_end} <T>· Bill date</T> {invoice.invoice_date} <T>· Due</T> {invoice.due_date}</p>
       <table className="ops-table">
-        <thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">Amount</th></tr></thead>
+        <thead><tr><th><T>Item</T></th><th className="num"><T>Qty</T></th><th className="num"><T>Rate</T></th><th className="num"><T>Amount</T></th></tr></thead>
         <tbody>{invoice.items.map((i) => <tr key={i.id}><td>{i.description}</td><td className="num">{i.quantity}</td><td className="num">{rupees(i.rate)}</td><td className="num">{rupees(i.amount)}</td></tr>)}</tbody>
         <tfoot>
-          <tr><td colSpan={3}>This month&apos;s charges</td><td className="num">{rupees(invoice.subtotal)}</td></tr>
-          <tr><td colSpan={3}>Previous balance</td><td className="num">{rupees(invoice.previous_balance)}</td></tr>
-          <tr><td colSpan={3}>Net payable</td><td className="num">{rupees(invoice.net_payable)}</td></tr>
+          <tr><td colSpan={3}><T>This month&apos;s charges</T></td><td className="num">{rupees(invoice.subtotal)}</td></tr>
+          <tr><td colSpan={3}><T>Previous balance</T></td><td className="num">{rupees(invoice.previous_balance)}</td></tr>
+          <tr><td colSpan={3}><T>Net payable</T></td><td className="num">{rupees(invoice.net_payable)}</td></tr>
         </tfoot>
       </table>
-      {invoice.status === "void" && <p className="ops-notice error">VOID: {invoice.void_reason}</p>}
+      {invoice.status === "void" && <p className="ops-notice error"><T>VOID:</T> {invoice.void_reason}</p>}
     </section>
   );
 }
@@ -205,31 +206,31 @@ function Bills({ customers }) {
       {notice}
       {open && <InvoicePrint invoice={open} onClose={() => setOpen(null)} />}
       <section className="ops-panel">
-        <h2>Create bills</h2>
+        <h2><T>Create bills</T></h2>
         <div className="ops-toolbar">
-          <label>From<input type="date" value={start} onChange={(e) => setPeriod([e.target.value, end])} /></label>
-          <label>To<input type="date" value={end} onChange={(e) => setPeriod([start, e.target.value])} /></label>
-          <label>Customer<select value={customer} onChange={(e) => setCustomer(e.target.value)}>
+          <label><T>From</T><input type="date" value={start} onChange={(e) => setPeriod([e.target.value, end])} /></label>
+          <label><T>To</T><input type="date" value={end} onChange={(e) => setPeriod([start, e.target.value])} /></label>
+          <label><T>Customer</T><select value={customer} onChange={(e) => setCustomer(e.target.value)}>
             <option value="">All customers</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select></label>
-          <button className="ops-btn primary" type="button" disabled={busy} onClick={generate}>Create bills</button>
+          <button className="ops-btn primary" type="button" disabled={busy} onClick={generate}><T>Create bills</T></button>
         </div>
-        <p className="ops-empty">Bills include only delivered and extra items that are not billed yet, at the rate saved on each delivery.</p>
+        <p className="ops-empty"><T>Bills include only delivered and extra items that are not billed yet, at the rate saved on each delivery.</T></p>
       </section>
       <section className="ops-panel">
-        <h2>Bills</h2>
+        <h2><T>Bills</T></h2>
         <ExportCsv filename="bills" />
-        {invoices.length === 0 ? <p className="ops-empty">No bills yet.</p> : (
+        {invoices.length === 0 ? <p className="ops-empty"><T>No bills yet.</T></p> : (
           <table className="ops-table">
-            <thead><tr><th>Bill no.</th><th>Customer</th><th>Period</th><th className="num">Charges</th><th className="num">Paid</th><th className="num">Due</th><th>Status</th><th>Actions</th></tr></thead>
+            <thead><tr><th><T>Bill no.</T></th><th><T>Customer</T></th><th><T>Period</T></th><th className="num"><T>Charges</T></th><th className="num"><T>Paid</T></th><th className="num"><T>Due</T></th><th><T>Status</T></th><th><T>Actions</T></th></tr></thead>
             <tbody>{invoices.map((i) => (
               <tr key={i.id}>
                 <td>{i.number}</td><td>{i.customer_name}</td><td>{i.period_start} → {i.period_end}</td>
                 <td className="num">{rupees(i.subtotal)}</td><td className="num">{rupees(i.paid)}</td><td className="num">{rupees(i.due)}</td>
                 <td><span className={`ops-pill ${i.status === "void" ? "bad" : Number(i.due) > 0 ? "warn" : "good"}`}>{i.status === "void" ? "void" : Number(i.due) > 0 ? "unpaid" : "paid"}</span></td>
                 <td><div className="ops-actions">
-                  <button className="ops-btn" type="button" onClick={() => setOpen(i)}>View</button>
-                  {i.status !== "void" && <button className="ops-btn danger" type="button" onClick={() => voidBill(i)}>Void</button>}
+                  <button className="ops-btn" type="button" onClick={() => setOpen(i)}><T>View</T></button>
+                  {i.status !== "void" && <button className="ops-btn danger" type="button" onClick={() => voidBill(i)}><T>Void</T></button>}
                 </div></td>
               </tr>
             ))}</tbody>
@@ -277,34 +278,34 @@ function Payments({ customers }) {
     <>
       {notice}
       <section className="ops-panel">
-        <h2>Record payment</h2>
+        <h2><T>Record payment</T></h2>
         <form className="ops-form" onSubmit={save}>
-          <label>Customer<select required value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })}>
+          <label><T>Customer</T><select required value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })}>
             <option value="">Choose…</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select></label>
-          <label>Amount (₹)<input required type="number" min="0.01" step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
-          <label>Method<select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
+          <label><T>Amount (₹)</T><input required type="number" min="0.01" step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
+          <label><T>Method</T><select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
             {METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select></label>
-          <label>Date<input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
-          <label>Reference no. (UPI/cheque)<input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></label>
-          <label>Note<input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
-          <button className="ops-btn primary" type="submit">Save payment</button>
+          <label><T>Date</T><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
+          <label><T>Reference no. (UPI/cheque)</T><input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></label>
+          <label><T>Note</T><input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
+          <button className="ops-btn primary" type="submit"><T>Save payment</T></button>
         </form>
       </section>
       <section className="ops-panel">
-        <h2>Payments</h2>
+        <h2><T>Payments</T></h2>
         <ExportCsv filename="customer-payments" />
-        {payments.length === 0 ? <p className="ops-empty">No payments yet.</p> : (
+        {payments.length === 0 ? <p className="ops-empty"><T>No payments yet.</T></p> : (
           <table className="ops-table">
-            <thead><tr><th>Date</th><th>Customer</th><th>Method</th><th>Reference</th><th className="num">Amount</th><th>Applied to</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th><T>Date</T></th><th><T>Customer</T></th><th><T>Method</T></th><th><T>Reference</T></th><th className="num"><T>Amount</T></th><th><T>Applied to</T></th><th><T>Status</T></th><th /></tr></thead>
             <tbody>{payments.map((p) => (
               <tr key={p.id}>
                 <td>{p.date}</td><td>{p.customer_name}</td><td>{METHODS.find(([v]) => v === p.method)?.[1]}</td><td>{p.reference || "—"}</td>
                 <td className="num">{rupees(p.amount)}</td>
                 <td>{p.allocated.length ? p.allocated.map((a) => `${a.invoice}: ${rupees(a.amount)}`).join(", ") : p.status === "posted" ? "Advance" : "—"}</td>
                 <td><span className={`ops-pill ${p.status === "reversed" ? "bad" : "good"}`}>{p.status}</span>{p.reverse_reason ? ` ${p.reverse_reason}` : ""}</td>
-                <td>{p.status === "posted" && <button className="ops-btn danger" type="button" onClick={() => reverse(p)}>Reverse</button>}</td>
+                <td>{p.status === "posted" && <button className="ops-btn danger" type="button" onClick={() => reverse(p)}><T>Reverse</T></button>}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -329,20 +330,20 @@ function Ledger({ customers }) {
     <section className="ops-panel">
       {notice}
       <div className="ops-toolbar">
-        <label>Customer<select value={customer} onChange={(e) => { setData(null); setCustomer(e.target.value); }}>
+        <label><T>Customer</T><select value={customer} onChange={(e) => { setData(null); setCustomer(e.target.value); }}>
           <option value="">Choose…</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select></label>
-        {data && <button className="ops-btn" type="button" onClick={() => window.print()}>Print statement</button>}
+        {data && <button className="ops-btn" type="button" onClick={() => window.print()}><T>Print statement</T></button>}
         {data && <ExportCsv filename={`customer-ledger-${customer}`} />}
       </div>
       {data && (
         <>
           <section className="ops-cards">
-            <article><span>Outstanding</span><b>{rupees(data.balance)}</b></article>
-            <article><span>Unused advance</span><b>{rupees(data.advance)}</b></article>
+            <article><span><T>Outstanding</T></span><b>{rupees(data.balance)}</b></article>
+            <article><span><T>Unused advance</T></span><b>{rupees(data.advance)}</b></article>
           </section>
           <table className="ops-table">
-            <thead><tr><th>Date</th><th>Details</th><th className="num">Debit</th><th className="num">Credit</th><th className="num">Balance</th></tr></thead>
+            <thead><tr><th><T>Date</T></th><th><T>Details</T></th><th className="num"><T>Debit</T></th><th className="num"><T>Credit</T></th><th className="num"><T>Balance</T></th></tr></thead>
             <tbody>{data.rows.map((r, i) => (
               <tr key={r.id || `row-${i}`}><td>{r.date || "—"}</td><td>{r.description}</td>
                 <td className="num">{Number(r.debit) ? rupees(r.debit) : ""}</td><td className="num">{Number(r.credit) ? rupees(r.credit) : ""}</td>
@@ -351,7 +352,7 @@ function Ledger({ customers }) {
           </table>
         </>
       )}
-      {!customer && <p className="ops-empty">Choose a customer to see every bill, payment and correction with the running balance.</p>}
+      {!customer && <p className="ops-empty"><T>Choose a customer to see every bill, payment and correction with the running balance.</T></p>}
     </section>
   );
 }
@@ -361,18 +362,18 @@ function Ageing() {
   const total = (key) => data.reduce((s, r) => s + Number(r[key]), 0);
   return (
     <section className="ops-panel">
-      <h2>Outstanding by age of unpaid bills</h2>
+      <h2><T>Outstanding by age of unpaid bills</T></h2>
       <ExportCsv filename="outstanding-ageing" />
       {error && <p className="ops-notice error">{error}</p>}
-      {loading ? <p className="ops-empty">Loading…</p> : data.length === 0 ? <p className="ops-empty">Nobody owes anything. 🎉</p> : (
+      {loading ? <p className="ops-empty"><T>Loading…</T></p> : data.length === 0 ? <p className="ops-empty"><T>Nobody owes anything. 🎉</T></p> : (
         <table className="ops-table">
-          <thead><tr><th>Customer</th><th>Phone</th><th className="num">0–30 days</th><th className="num">31–60</th><th className="num">61–90</th><th className="num">90+</th><th className="num">Balance</th></tr></thead>
+          <thead><tr><th><T>Customer</T></th><th><T>Phone</T></th><th className="num"><T>0–30 days</T></th><th className="num">31–60</th><th className="num">61–90</th><th className="num">90+</th><th className="num"><T>Balance</T></th></tr></thead>
           <tbody>{data.map((r) => (
             <tr key={r.customer_id}><td>{r.customer}</td><td>{r.phone || "—"}</td>
               <td className="num">{rupees(r["0_30"])}</td><td className="num">{rupees(r["31_60"])}</td><td className="num">{rupees(r["61_90"])}</td><td className="num">{rupees(r["90_plus"])}</td>
               <td className="num">{rupees(r.balance)}</td></tr>
           ))}</tbody>
-          <tfoot><tr><td colSpan={2}>Total</td>{["0_30", "31_60", "61_90", "90_plus", "balance"].map((k) => <td key={k} className="num">{rupees(total(k))}</td>)}</tr></tfoot>
+          <tfoot><tr><td colSpan={2}><T>Total</T></td>{["0_30", "31_60", "61_90", "90_plus", "balance"].map((k) => <td key={k} className="num">{rupees(total(k))}</td>)}</tr></tfoot>
         </table>
       )}
     </section>
@@ -390,14 +391,14 @@ export default function Billing() {
     <main className="ops-page">
       <header className="ops-header">
         <div>
-          <p className="ops-eyebrow">BILLING & PAYMENTS</p>
-          <h1>Billing</h1>
-          <p>Subscriptions, monthly bills from actual deliveries, payments and each customer&apos;s ledger.</p>
+          <p className="ops-eyebrow"><T>BILLING & PAYMENTS</T></p>
+          <h1><T>Billing</T></h1>
+          <p><T>Subscriptions, monthly bills from actual deliveries, payments and each customer&apos;s ledger.</T></p>
         </div>
       </header>
       <nav className="ops-tabs" aria-label="Billing sections">
         {TABS.map((t) => (
-          <button key={t.id} type="button" className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)} aria-pressed={tab === t.id}>{t.label}</button>
+          <button key={t.id} type="button" className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)} aria-pressed={tab === t.id}><T>{t.label}</T></button>
         ))}
       </nav>
       {tab === "subscriptions" && <Subscriptions customers={customers} products={products} canEdit={canEditSubscriptions} />}

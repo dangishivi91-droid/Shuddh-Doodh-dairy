@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useApi, useApiList } from "../api";
@@ -202,10 +203,10 @@ export default function Inventory() {
     <main className="inventory-page">
       <header className="inventory-header">
         <div>
-          <button className="inventory-back" type="button" onClick={() => navigate("/home")}>← Dashboard</button>
-          <p className="inventory-eyebrow">SHUDDH DAIRY FARM · STOCK CONTROL</p>
-          <h1>Inventory</h1>
-          <p className="inventory-subtitle">Track stock from opening balance through every movement to closing stock.</p>
+          <button className="inventory-back" type="button" onClick={() => navigate("/home")}><T>← Dashboard</T></button>
+          <p className="inventory-eyebrow"><T>SHUDDH DAIRY FARM · STOCK CONTROL</T></p>
+          <h1><T>Inventory</T></h1>
+          <p className="inventory-subtitle"><T>Track stock from opening balance through every movement to closing stock.</T></p>
         </div>
         <div>
           <button className="inventory-primary-button" type="button" onClick={() => { setNotice(""); setProductFormOpen((open) => !open); }}>
@@ -220,16 +221,16 @@ export default function Inventory() {
 
       {productFormOpen && (
         <section className="movement-form-card" aria-labelledby="product-form-title">
-          <div className="inventory-section-heading"><div><span className="inventory-eyebrow">PRODUCT CATALOG</span><h2 id="product-form-title">Add a product</h2></div></div>
+          <div className="inventory-section-heading"><div><span className="inventory-eyebrow"><T>PRODUCT CATALOG</T></span><h2 id="product-form-title"><T>Add a product</T></h2></div></div>
           <form className="movement-form" onSubmit={addProduct}>
-            <label>Name<input value={productForm.name} onChange={(event) => setProductForm({ ...productForm, name: event.target.value })} maxLength={100} required /></label>
-            <label>Category<input value={productForm.category} onChange={(event) => setProductForm({ ...productForm, category: event.target.value })} maxLength={60} /></label>
-            <label>Unit<input value={productForm.unit} onChange={(event) => setProductForm({ ...productForm, unit: event.target.value })} maxLength={20} required /></label>
-            <label>Opening stock<input type="number" min="0" step="0.01" value={productForm.opening_stock} onChange={(event) => setProductForm({ ...productForm, opening_stock: event.target.value })} /></label>
-            <label>Reorder at<input type="number" min="0" step="0.01" value={productForm.reorder_at} onChange={(event) => setProductForm({ ...productForm, reorder_at: event.target.value })} /></label>
-            <label>Purchase rate<input type="number" min="0" step="0.01" value={productForm.purchase_rate} onChange={(event) => setProductForm({ ...productForm, purchase_rate: event.target.value })} /></label>
-            <label>Sale rate<input type="number" min="0" step="0.01" value={productForm.sale_rate} onChange={(event) => setProductForm({ ...productForm, sale_rate: event.target.value })} /></label>
-            <button className="inventory-primary-button" type="submit">Save product</button>
+            <label><T>Name</T><input value={productForm.name} onChange={(event) => setProductForm({ ...productForm, name: event.target.value })} maxLength={100} required /></label>
+            <label><T>Category</T><input value={productForm.category} onChange={(event) => setProductForm({ ...productForm, category: event.target.value })} maxLength={60} /></label>
+            <label><T>Unit</T><input value={productForm.unit} onChange={(event) => setProductForm({ ...productForm, unit: event.target.value })} maxLength={20} required /></label>
+            <label><T>Opening stock</T><input type="number" min="0" step="0.01" value={productForm.opening_stock} onChange={(event) => setProductForm({ ...productForm, opening_stock: event.target.value })} /></label>
+            <label><T>Reorder at</T><input type="number" min="0" step="0.01" value={productForm.reorder_at} onChange={(event) => setProductForm({ ...productForm, reorder_at: event.target.value })} /></label>
+            <label><T>Purchase rate</T><input type="number" min="0" step="0.01" value={productForm.purchase_rate} onChange={(event) => setProductForm({ ...productForm, purchase_rate: event.target.value })} /></label>
+            <label><T>Sale rate</T><input type="number" min="0" step="0.01" value={productForm.sale_rate} onChange={(event) => setProductForm({ ...productForm, sale_rate: event.target.value })} /></label>
+            <button className="inventory-primary-button" type="submit"><T>Save product</T></button>
           </form>
         </section>
       )}
@@ -237,27 +238,27 @@ export default function Inventory() {
       <section className="inventory-summary" aria-label="Inventory summary">
         <article className="inventory-summary-card">
           <span className="summary-icon sage">▤</span>
-          <span className="summary-label">Products tracked</span>
+          <span className="summary-label"><T>Products tracked</T></span>
           <strong>{products.length}</strong>
-          <small>Across active product lines</small>
+          <small><T>Across active product lines</T></small>
         </article>
         <article className="inventory-summary-card">
           <span className="summary-icon mint">₹</span>
-          <span className="summary-label">Closing stock value</span>
+          <span className="summary-label"><T>Closing stock value</T></span>
           <strong>{formatCurrency(stockValue)}</strong>
-          <small>Estimated at current retail rates</small>
+          <small><T>Estimated at current retail rates</T></small>
         </article>
         <article className="inventory-summary-card">
           <span className="summary-icon blue">↓</span>
-          <span className="summary-label">Purchases today</span>
+          <span className="summary-label"><T>Purchases today</T></span>
           <strong>{formatCurrency(todayPurchases)}</strong>
-          <small>Purchase cost for today’s receipts</small>
+          <small><T>Purchase cost for today’s receipts</T></small>
         </article>
         <article className="inventory-summary-card">
           <span className="summary-icon amber">↗</span>
-          <span className="summary-label">Sales today</span>
+          <span className="summary-label"><T>Sales today</T></span>
           <strong>{formatCurrency(todaySales)}</strong>
-          <small>Sales value for today’s dispatches</small>
+          <small><T>Sales value for today’s dispatches</T></small>
         </article>
       </section>
 
@@ -265,26 +266,26 @@ export default function Inventory() {
         <section className="movement-form-card" aria-labelledby="movement-form-title">
           <div className="inventory-section-heading">
             <div>
-              <span className="inventory-eyebrow">STOCK ACTIVITY</span>
-              <h2 id="movement-form-title">Record a movement</h2>
+              <span className="inventory-eyebrow"><T>STOCK ACTIVITY</T></span>
+              <h2 id="movement-form-title"><T>Record a movement</T></h2>
             </div>
           </div>
           <form className="movement-form" onSubmit={recordMovement}>
             <label>
-              Movement type
+              <T>Movement type</T>
               <select value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value })}>
                 {movementTypes.map((type) => <option key={type}>{type}</option>)}
               </select>
             </label>
             <label>
-              Product
+              <T>Product</T>
               <select value={form.productId || String(products[0]?.id ?? "")} onChange={(event) => setForm({ ...form, productId: event.target.value })} required>
                 <option value="" disabled>Select a product</option>
                 {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
               </select>
             </label>
             <label>
-              Quantity {form.type === "Adjustment" ? "(negative to reduce)" : ""}
+              <T>Quantity</T> {form.type === "Adjustment" ? "(negative to reduce)" : ""}
               <input
                 type="number"
                 min={form.type === "Adjustment" ? undefined : "0.1"}
@@ -295,11 +296,11 @@ export default function Inventory() {
               />
             </label>
             <label>
-              Date
+              <T>Date</T>
               <input type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required />
             </label>
             <label className="movement-note">
-              Note
+              <T>Note</T>
               <input
                 type="text"
                 value={form.note}
@@ -308,7 +309,7 @@ export default function Inventory() {
                 maxLength={100}
               />
             </label>
-            <button className="inventory-primary-button" type="submit">Save movement</button>
+            <button className="inventory-primary-button" type="submit"><T>Save movement</T></button>
           </form>
         </section>
       )}
@@ -316,24 +317,24 @@ export default function Inventory() {
       <section className="inventory-stock-section">
         <div className="inventory-section-heading">
           <div>
-            <span className="inventory-eyebrow">OPENING TO CLOSING</span>
-            <h2>Product stock</h2>
+            <span className="inventory-eyebrow"><T>OPENING TO CLOSING</T></span>
+            <h2><T>Product stock</T></h2>
           </div>
-          {lowStockCount > 0 && <span className="low-stock-indicator">{lowStockCount} low-stock {lowStockCount === 1 ? "item" : "items"}</span>}
+          {lowStockCount > 0 && <span className="low-stock-indicator">{lowStockCount} <T>low-stock</T> {lowStockCount === 1 ? "item" : "items"}</span>}
         </div>
         <div className="inventory-table-wrap">
           <table className="inventory-table">
             <thead>
               <tr>
-                <th>Product</th>
-                <th>Opening</th>
-                <th>Purchases</th>
-                <th>Sales</th>
-                <th>Production</th>
-                <th>Wastage</th>
-                <th>Adjustments</th>
-                <th>Closing</th>
-                <th>Status</th>
+                <th><T>Product</T></th>
+                <th><T>Opening</T></th>
+                <th><T>Purchases</T></th>
+                <th><T>Sales</T></th>
+                <th><T>Production</T></th>
+                <th><T>Wastage</T></th>
+                <th><T>Adjustments</T></th>
+                <th><T>Closing</T></th>
+                <th><T>Status</T></th>
               </tr>
             </thead>
             <tbody>
@@ -362,11 +363,11 @@ export default function Inventory() {
       <section className="inventory-movement-section">
         <div className="inventory-section-heading movement-heading">
           <div>
-            <span className="inventory-eyebrow">PURCHASES · SALES · PRODUCTION · WASTAGE · ADJUSTMENTS</span>
-            <h2>Stock movement ledger</h2>
+            <span className="inventory-eyebrow"><T>PURCHASES · SALES · PRODUCTION · WASTAGE · ADJUSTMENTS</T></span>
+            <h2><T>Stock movement ledger</T></h2>
           </div>
           <label className="movement-filter">
-            <span className="visually-hidden">Filter movements</span>
+            <span className="visually-hidden"><T>Filter movements</T></span>
             <select value={filter} onChange={(event) => setFilter(event.target.value)}>
               <option>All</option>
               {movementTypes.map((type) => <option key={type}>{type}</option>)}
@@ -376,7 +377,7 @@ export default function Inventory() {
         <div className="inventory-table-wrap">
           <table className="inventory-table movement-table">
             <thead>
-              <tr><th>Date</th><th>Product</th><th>Movement</th><th>Quantity</th><th>Notes</th></tr>
+              <tr><th><T>Date</T></th><th><T>Product</T></th><th><T>Movement</T></th><th><T>Quantity</T></th><th><T>Notes</T></th></tr>
             </thead>
             <tbody>
               {visibleTransactions.length ? visibleTransactions.map((transaction) => {
@@ -392,7 +393,7 @@ export default function Inventory() {
                     <td>{transaction.note}</td>
                   </tr>
                 );
-              }) : <tr><td className="empty-ledger" colSpan="5">No movements match this filter.</td></tr>}
+              }) : <tr><td className="empty-ledger" colSpan="5"><T>No movements match this filter.</T></td></tr>}
             </tbody>
           </table>
         </div>

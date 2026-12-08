@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useApi, useApiList } from "../api";
@@ -170,10 +171,10 @@ export default function Collection() {
     <main className="collection-page">
       <header className="collection-header">
         <div>
-          <button className="collection-back" type="button" onClick={() => navigate("/home")}>← Dashboard</button>
-          <p className="collection-eyebrow">SHUDDH DAIRY FARM · PROCUREMENT</p>
-          <h1>Collection report</h1>
-          <p className="collection-subtitle">Track vendor milk intake, quality testing, and collection totals.</p>
+          <button className="collection-back" type="button" onClick={() => navigate("/home")}><T>← Dashboard</T></button>
+          <p className="collection-eyebrow"><T>SHUDDH DAIRY FARM · PROCUREMENT</T></p>
+          <h1><T>Collection report</T></h1>
+          <p className="collection-subtitle"><T>Track vendor milk intake, quality testing, and collection totals.</T></p>
         </div>
         <button className="collection-primary-button" type="button" onClick={() => { setNotice(""); setFormOpen((open) => !open); }}>
           {formOpen ? "Close form" : "+ Record intake"}
@@ -183,7 +184,7 @@ export default function Collection() {
       <section className="collection-toolbar" aria-label="Collection report period">
         <div className="collection-period-toggle">
           {["Daily", "Monthly"].map((item) => (
-            <button key={item} type="button" className={period === item ? "active" : ""} onClick={() => setPeriod(item)}>{item}</button>
+            <button key={item} type="button" className={period === item ? "active" : ""} onClick={() => setPeriod(item)}><T>{item}</T></button>
           ))}
         </div>
         <label className="collection-date-picker">
@@ -201,64 +202,64 @@ export default function Collection() {
       <section className="collection-summary" aria-label={`${period} collection summary`}>
         <article className="collection-summary-card">
           <span className="collection-summary-icon green">◉</span>
-          <span className="collection-summary-label">Milk collected</span>
+          <span className="collection-summary-label"><T>Milk collected</T></span>
           <strong>{formatQuantity(totalQuantity)} L</strong>
-          <small>{scopedRecords.length} intake records</small>
+          <small>{scopedRecords.length} <T>intake records</T></small>
         </article>
         <article className="collection-summary-card">
           <span className="collection-summary-icon blue">♙</span>
-          <span className="collection-summary-label">Vendors supplied</span>
+          <span className="collection-summary-label"><T>Vendors supplied</T></span>
           <strong>{vendorCount}</strong>
-          <small>Unique vendors for this period</small>
+          <small><T>Unique vendors for this period</T></small>
         </article>
         <article className="collection-summary-card">
           <span className="collection-summary-icon sage">◌</span>
-          <span className="collection-summary-label">Average quality</span>
-          <strong>{weightedFat.toFixed(1)}% <small>fat</small> · {weightedSnf.toFixed(1)}% <small>SNF</small></strong>
-          <small>Weighted by intake quantity</small>
+          <span className="collection-summary-label"><T>Average quality</T></span>
+          <strong>{weightedFat.toFixed(1)}% <small><T>fat</T></small> · {weightedSnf.toFixed(1)}% <small><T>SNF</T></small></strong>
+          <small><T>Weighted by intake quantity</T></small>
         </article>
         <article className="collection-summary-card">
           <span className={`collection-summary-icon ${qualityIssueCount ? "amber" : "green"}`}>✓</span>
-          <span className="collection-summary-label">Quality checks</span>
+          <span className="collection-summary-label"><T>Quality checks</T></span>
           <strong>{passedCount} / {scopedRecords.length}</strong>
-          <small>{qualityIssueCount} need review or were rejected</small>
+          <small>{qualityIssueCount} <T>need review or were rejected</T></small>
         </article>
       </section>
 
       {formOpen && (
         <section className="collection-form-card" aria-labelledby="intake-form-title">
           <div className="collection-section-heading">
-            <div><span className="collection-eyebrow">VENDOR INTAKE & TESTING</span><h2>Record milk collection</h2></div>
+            <div><span className="collection-eyebrow"><T>VENDOR INTAKE & TESTING</T></span><h2><T>Record milk collection</T></h2></div>
           </div>
           <form className="collection-form" onSubmit={recordIntake}>
-            <label>Vendor<input list="collection-vendors" value={form.vendor} onChange={(event) => setForm({ ...form, vendor: event.target.value })} placeholder="Vendor name" maxLength={100} required /><datalist id="collection-vendors">{vendors.map((vendor) => <option key={vendor.id} value={vendor.name} />)}</datalist></label>
-            <label>Milk type<select value={form.milkType} onChange={(event) => setForm({ ...form, milkType: event.target.value })}>{milkTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
-            <label>Quantity (L)<input type="number" min="0.1" step="0.1" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} required /></label>
-            <label>Shift<select value={form.shift} onChange={(event) => setForm({ ...form, shift: event.target.value })}><option>Morning</option><option>Evening</option></select></label>
-            <label>Fat (%)<input type="number" min="0" max="20" step="0.1" value={form.fat} onChange={(event) => setForm({ ...form, fat: event.target.value })} required /></label>
-            <label>SNF (%)<input type="number" min="0" max="20" step="0.1" value={form.snf} onChange={(event) => setForm({ ...form, snf: event.target.value })} required /></label>
-            <label>Temperature (°C)<input type="number" min="-5" max="40" step="0.1" value={form.temperature} onChange={(event) => setForm({ ...form, temperature: event.target.value })} required /></label>
-            <label>Rate per litre<input type="number" min="0" step="0.01" value={form.ratePerLitre} onChange={(event) => setForm({ ...form, ratePerLitre: event.target.value })} /></label>
-            <label>Test result<select value={form.result} onChange={(event) => setForm({ ...form, result: event.target.value })}>{qualityResults.map((result) => <option key={result}>{result}</option>)}</select></label>
-            <label className="collection-date-field">Collection date<input type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required /></label>
-            <button className="collection-primary-button" type="submit">Save intake</button>
+            <label><T>Vendor</T><input list="collection-vendors" value={form.vendor} onChange={(event) => setForm({ ...form, vendor: event.target.value })} placeholder="Vendor name" maxLength={100} required /><datalist id="collection-vendors">{vendors.map((vendor) => <option key={vendor.id} value={vendor.name} />)}</datalist></label>
+            <label><T>Milk type</T><select value={form.milkType} onChange={(event) => setForm({ ...form, milkType: event.target.value })}>{milkTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
+            <label><T>Quantity (L)</T><input type="number" min="0.1" step="0.1" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} required /></label>
+            <label><T>Shift</T><select value={form.shift} onChange={(event) => setForm({ ...form, shift: event.target.value })}><option>Morning</option><option>Evening</option></select></label>
+            <label><T>Fat (%)</T><input type="number" min="0" max="20" step="0.1" value={form.fat} onChange={(event) => setForm({ ...form, fat: event.target.value })} required /></label>
+            <label><T>SNF (%)</T><input type="number" min="0" max="20" step="0.1" value={form.snf} onChange={(event) => setForm({ ...form, snf: event.target.value })} required /></label>
+            <label><T>Temperature (°C)</T><input type="number" min="-5" max="40" step="0.1" value={form.temperature} onChange={(event) => setForm({ ...form, temperature: event.target.value })} required /></label>
+            <label><T>Rate per litre</T><input type="number" min="0" step="0.01" value={form.ratePerLitre} onChange={(event) => setForm({ ...form, ratePerLitre: event.target.value })} /></label>
+            <label><T>Test result</T><select value={form.result} onChange={(event) => setForm({ ...form, result: event.target.value })}>{qualityResults.map((result) => <option key={result}>{result}</option>)}</select></label>
+            <label className="collection-date-field"><T>Collection date</T><input type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required /></label>
+            <button className="collection-primary-button" type="submit"><T>Save intake</T></button>
           </form>
-          <p className="quality-note">Record the test result according to your dairy’s quality standards.</p>
+          <p className="quality-note"><T>Record the test result according to your dairy’s quality standards.</T></p>
         </section>
       )}
 
       <section className="collection-breakdown-grid">
         <article className="collection-table-card">
           <div className="collection-section-heading">
-            <div><span className="collection-eyebrow">SUPPLIER INTAKE</span><h2>Vendor summary</h2></div>
+            <div><span className="collection-eyebrow"><T>SUPPLIER INTAKE</T></span><h2><T>Vendor summary</T></h2></div>
           </div>
           <div className="collection-table-wrap">
             <table className="collection-table">
-              <thead><tr><th>Vendor</th><th>Intakes</th><th>Quantity</th><th>Avg. fat</th><th>Avg. SNF</th><th>Issues</th></tr></thead>
+              <thead><tr><th><T>Vendor</T></th><th><T>Intakes</T></th><th><T>Quantity</T></th><th><T>Avg. fat</T></th><th><T>Avg. SNF</T></th><th><T>Issues</T></th></tr></thead>
               <tbody>
                 {vendorSummary.length ? vendorSummary.map((vendor) => (
                   <tr key={vendor.id}><td><strong>{vendor.name}</strong></td><td>{vendor.intakes}</td><td>{formatQuantity(vendor.quantity)} L</td><td>{vendor.averageFat.toFixed(1)}%</td><td>{vendor.averageSnf.toFixed(1)}%</td><td>{vendor.qualityIssues}</td></tr>
-                )) : <tr><td className="collection-empty" colSpan="6">No vendor intake for this period.</td></tr>}
+                )) : <tr><td className="collection-empty" colSpan="6"><T>No vendor intake for this period.</T></td></tr>}
               </tbody>
             </table>
           </div>
@@ -266,15 +267,15 @@ export default function Collection() {
 
         <article className="collection-table-card">
           <div className="collection-section-heading">
-            <div><span className="collection-eyebrow">MILK MIX</span><h2>Milk type summary</h2></div>
+            <div><span className="collection-eyebrow"><T>MILK MIX</T></span><h2><T>Milk type summary</T></h2></div>
           </div>
           <div className="collection-table-wrap">
             <table className="collection-table">
-              <thead><tr><th>Milk type</th><th>Intakes</th><th>Quantity</th><th>Avg. fat</th><th>Avg. SNF</th></tr></thead>
+              <thead><tr><th><T>Milk type</T></th><th><T>Intakes</T></th><th><T>Quantity</T></th><th><T>Avg. fat</T></th><th><T>Avg. SNF</T></th></tr></thead>
               <tbody>
                 {milkSummary.length ? milkSummary.map((milk) => (
                   <tr key={milk.id}><td><strong>{milk.name}</strong></td><td>{milk.intakes}</td><td>{formatQuantity(milk.quantity)} L</td><td>{milk.averageFat.toFixed(1)}%</td><td>{milk.averageSnf.toFixed(1)}%</td></tr>
-                )) : <tr><td className="collection-empty" colSpan="5">No milk intake for this period.</td></tr>}
+                )) : <tr><td className="collection-empty" colSpan="5"><T>No milk intake for this period.</T></td></tr>}
               </tbody>
             </table>
           </div>
@@ -283,11 +284,11 @@ export default function Collection() {
 
       <section className="collection-records-card">
         <div className="collection-section-heading">
-          <div><span className="collection-eyebrow">INTAKE & QUALITY TESTS</span><h2>Collection records</h2></div>
+          <div><span className="collection-eyebrow"><T>INTAKE & QUALITY TESTS</T></span><h2><T>Collection records</T></h2></div>
         </div>
         <div className="collection-table-wrap">
           <table className="collection-table records-table">
-            <thead><tr><th>Date</th><th>Shift</th><th>Vendor</th><th>Milk type</th><th>Quantity</th><th>Fat</th><th>SNF</th><th>Temp.</th><th>Result</th></tr></thead>
+            <thead><tr><th><T>Date</T></th><th><T>Shift</T></th><th><T>Vendor</T></th><th><T>Milk type</T></th><th><T>Quantity</T></th><th><T>Fat</T></th><th><T>SNF</T></th><th><T>Temp.</T></th><th><T>Result</T></th></tr></thead>
             <tbody>
               {visibleRecords.length ? visibleRecords.map((record) => (
                 <tr key={record.id}>
@@ -295,7 +296,7 @@ export default function Collection() {
                   <td>{formatQuantity(record.quantity)} L</td><td>{record.fat.toFixed(1)}%</td><td>{record.snf.toFixed(1)}%</td><td>{record.temperature.toFixed(1)}°C</td>
                   <td><span className={`quality-result ${record.result.toLowerCase().replaceAll(" ", "-")}`}>{record.result}</span></td>
                 </tr>
-              )) : <tr><td className="collection-empty" colSpan="9">No collection records for this period.</td></tr>}
+              )) : <tr><td className="collection-empty" colSpan="9"><T>No collection records for this period.</T></td></tr>}
             </tbody>
           </table>
         </div>

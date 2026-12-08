@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApi, useApiList } from "../api";
@@ -224,41 +225,41 @@ export default function Manager() {
         <main className="manager-page">
             <header className="manager-header">
                 <div>
-                    <button className="manager-back" type="button" onClick={() => navigate("/home")}>← Dashboard</button>
-                    <p className="manager-eyebrow">SHUDDH DAIRY FARM · WORKSPACE CONTROL</p>
-                    <h1>Manager</h1>
-                    <p className="manager-subtitle">Coordinate daily operations and control each team member's workspace access.</p>
+                    <button className="manager-back" type="button" onClick={() => navigate("/home")}><T>← Dashboard</T></button>
+                    <p className="manager-eyebrow"><T>SHUDDH DAIRY FARM · WORKSPACE CONTROL</T></p>
+                    <h1><T>Manager</T></h1>
+                    <p className="manager-subtitle"><T>Coordinate daily operations and control each team member's workspace access.</T></p>
                 </div>
                 <div className="manager-header-actions">
-                    <button className="manager-secondary-button" type="button" onClick={() => { setNotice(""); setMemberFormOpen(true); }}>+ Add team member</button>
-                    <button className="manager-primary-button" type="button" onClick={() => { setNotice(""); setTaskFormOpen(true); }}>+ Assign task</button>
+                    <button className="manager-secondary-button" type="button" onClick={() => { setNotice(""); setMemberFormOpen(true); }}><T>+ Add team member</T></button>
+                    <button className="manager-primary-button" type="button" onClick={() => { setNotice(""); setTaskFormOpen(true); }}><T>+ Assign task</T></button>
                 </div>
             </header>
 
             <section className="manager-summary" aria-label="Team overview">
                 <article className="manager-summary-card">
                     <span className="manager-summary-icon green">♙</span>
-                    <span className="manager-summary-label">Active team</span>
+                    <span className="manager-summary-label"><T>Active team</T></span>
                     <strong>{activeCount}<small> / {team.length}</small></strong>
-                    <span className="manager-summary-note">Team members available</span>
+                    <span className="manager-summary-note"><T>Team members available</T></span>
                 </article>
                 <article className="manager-summary-card">
                     <span className="manager-summary-icon blue">▣</span>
-                    <span className="manager-summary-label">Open tasks</span>
+                    <span className="manager-summary-label"><T>Open tasks</T></span>
                     <strong>{openTaskCount}</strong>
-                    <span className="manager-summary-note">Across all operational areas</span>
+                    <span className="manager-summary-note"><T>Across all operational areas</T></span>
                 </article>
                 <article className="manager-summary-card">
                     <span className="manager-summary-icon amber">◷</span>
-                    <span className="manager-summary-label">Needs review</span>
+                    <span className="manager-summary-label"><T>Needs review</T></span>
                     <strong>{reviewTaskCount}</strong>
-                    <span className="manager-summary-note">Tasks awaiting follow-up</span>
+                    <span className="manager-summary-note"><T>Tasks awaiting follow-up</T></span>
                 </article>
                 <article className="manager-summary-card">
                     <span className="manager-summary-icon violet">⌘</span>
-                    <span className="manager-summary-label">Areas assigned</span>
+                    <span className="manager-summary-label"><T>Areas assigned</T></span>
                     <strong>{assignedModuleCount}<small> / {modules.length}</small></strong>
-                    <span className="manager-summary-note">Workspace areas in use</span>
+                    <span className="manager-summary-note"><T>Workspace areas in use</T></span>
                 </article>
             </section>
 
@@ -268,15 +269,15 @@ export default function Manager() {
             <section className="manager-panel" aria-labelledby="team-access-title">
                 <div className="manager-section-heading">
                     <div>
-                        <span className="manager-eyebrow">PEOPLE & ACCESS</span>
-                        <h2 id="team-access-title">Team permissions</h2>
+                        <span className="manager-eyebrow"><T>PEOPLE & ACCESS</T></span>
+                        <h2 id="team-access-title"><T>Team permissions</T></h2>
                     </div>
-                    <span className="manager-count">{team.length} members</span>
+                    <span className="manager-count">{team.length} <T>members</T></span>
                 </div>
                 <div className="manager-table-wrap">
                     <table className="manager-table">
                         <thead>
-                            <tr><th>Team member</th><th>Role</th><th>Workspace access</th><th>Status</th><th>Manage</th></tr>
+                            <tr><th><T>Team member</T></th><th><T>Role</T></th><th><T>Workspace access</T></th><th><T>Status</T></th><th><T>Manage</T></th></tr>
                         </thead>
                         <tbody>
                             {team.length ? team.map((member) => (
@@ -294,20 +295,20 @@ export default function Manager() {
                                                     ? member.permissions.map((permission) => (
                                                         <span className="manager-permission-chip" key={permission}>{getModuleLabel(permission)}</span>
                                                     ))
-                                                    : <span className="manager-muted">No areas assigned</span>}
+                                                    : <span className="manager-muted"><T>No areas assigned</T></span>}
                                             </div>
                                         </td>
                                         <td><span className={`manager-status ${member.status.toLowerCase()}`}>{member.status}</span></td>
                                         <td>
                                             <div className="manager-row-actions">
-                                                <button className="manager-text-button" type="button" onClick={() => openPermissions(member)}>Edit access</button>
+                                                <button className="manager-text-button" type="button" onClick={() => openPermissions(member)}><T>Edit access</T></button>
                                                 <button className="manager-text-button quiet" type="button" onClick={() => toggleMemberStatus(member)}>
                                                     {member.status === "Active" ? "Pause" : "Activate"}
                                                 </button>
                                             </div>
                                         </td>
                                     </tr>
-                                )) : <tr><td className="manager-empty" colSpan="5">No team members yet. Add a member to assign workspace access.</td></tr>}
+                                )) : <tr><td className="manager-empty" colSpan="5"><T>No team members yet. Add a member to assign workspace access.</T></td></tr>}
                         </tbody>
                     </table>
                 </div>
@@ -316,15 +317,15 @@ export default function Manager() {
             <section className="manager-panel manager-tasks-panel" aria-labelledby="tasks-title">
                 <div className="manager-section-heading">
                     <div>
-                        <span className="manager-eyebrow">DAILY OPERATIONS</span>
-                        <h2 id="tasks-title">Assigned work</h2>
+                        <span className="manager-eyebrow"><T>DAILY OPERATIONS</T></span>
+                        <h2 id="tasks-title"><T>Assigned work</T></h2>
                     </div>
-                    <span className="manager-count">{tasks.length} tasks</span>
+                    <span className="manager-count">{tasks.length} <T>tasks</T></span>
                 </div>
                 <div className="manager-table-wrap">
                     <table className="manager-table task-table">
                         <thead>
-                            <tr><th>Task</th><th>Workspace area</th><th>Assigned to</th><th>Due</th><th>Status</th></tr>
+                            <tr><th><T>Task</T></th><th><T>Workspace area</T></th><th><T>Assigned to</T></th><th><T>Due</T></th><th><T>Status</T></th></tr>
                         </thead>
                         <tbody>
                             {tasks.length ? tasks.map((task) => {
@@ -344,7 +345,7 @@ export default function Manager() {
                                                     {team.filter((member) => member.status === "Active" && member.permissions.includes(task.module))
                                                         .map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
                                                 </select>
-                                                {!assignee && <span className="manager-unassigned">Needs assignment</span>}
+                                                {!assignee && <span className="manager-unassigned"><T>Needs assignment</T></span>}
                                             </td>
                                             <td>{task.due}</td>
                                             <td>
@@ -359,25 +360,25 @@ export default function Manager() {
                                             </td>
                                         </tr>
                                     );
-                                }) : <tr><td className="manager-empty" colSpan="5">No tasks assigned yet. Add a task to get operations moving.</td></tr>}
+                                }) : <tr><td className="manager-empty" colSpan="5"><T>No tasks assigned yet. Add a task to get operations moving.</T></td></tr>}
                         </tbody>
                     </table>
                 </div>
             </section>
 
             <p className="manager-disclaimer">
-                Permission assignments are a frontend workspace preview. Enforce access on the server before using them to protect business data.
+                <T>Permission assignments are a frontend workspace preview. Enforce access on the server before using them to protect business data.</T>
             </p>
 
             {activeMember && (
                 <div className="manager-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveMember(null); }}>
                     <section className="manager-modal" role="dialog" aria-modal="true" aria-labelledby="permission-modal-title">
                         <div className="manager-modal-heading">
-                            <div><span className="manager-eyebrow">ACCESS CONTROL</span><h2 id="permission-modal-title">Edit {activeMember.name}</h2></div>
+                            <div><span className="manager-eyebrow"><T>ACCESS CONTROL</T></span><h2 id="permission-modal-title"><T>Edit</T> {activeMember.name}</h2></div>
                             <button className="manager-modal-close" type="button" aria-label="Close dialog" onClick={() => setActiveMember(null)}>×</button>
                         </div>
                         <form onSubmit={savePermissions}>
-                            <p className="manager-modal-description">Choose the workspace areas this team member can use.</p>
+                            <p className="manager-modal-description"><T>Choose the workspace areas this team member can use.</T></p>
                             <div className="manager-checkbox-grid">
                                 {modules.map((module) => (
                                     <label className="manager-checkbox-option" key={module.id}>
@@ -391,8 +392,8 @@ export default function Manager() {
                                 ))}
                             </div>
                             <div className="manager-modal-actions">
-                                <button className="manager-secondary-button" type="button" onClick={() => setActiveMember(null)}>Cancel</button>
-                                <button className="manager-primary-button" type="submit">Save access</button>
+                                <button className="manager-secondary-button" type="button" onClick={() => setActiveMember(null)}><T>Cancel</T></button>
+                                <button className="manager-primary-button" type="submit"><T>Save access</T></button>
                             </div>
                         </form>
                     </section>
@@ -403,20 +404,20 @@ export default function Manager() {
                 <div className="manager-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setMemberFormOpen(false); }}>
                     <section className="manager-modal" role="dialog" aria-modal="true" aria-labelledby="add-member-title">
                         <div className="manager-modal-heading">
-                            <div><span className="manager-eyebrow">TEAM SETUP</span><h2 id="add-member-title">Add team member</h2></div>
+                            <div><span className="manager-eyebrow"><T>TEAM SETUP</T></span><h2 id="add-member-title"><T>Add team member</T></h2></div>
                             <button className="manager-modal-close" type="button" aria-label="Close dialog" onClick={() => setMemberFormOpen(false)}>×</button>
                         </div>
                         <form onSubmit={addMember}>
-                            <label className="manager-field">Full name
+                            <label className="manager-field"><T>Full name</T>
                                 <input value={memberForm.name} onChange={(event) => setMemberForm({ ...memberForm, name: event.target.value })} maxLength={70} required />
                             </label>
-                            <label className="manager-field">Role
+                            <label className="manager-field"><T>Role</T>
                                 <select value={memberForm.role} onChange={(event) => setMemberForm({ ...memberForm, role: event.target.value })}>
                                     {roles.map((role) => <option key={role}>{role}</option>)}
                                 </select>
                             </label>
                             <fieldset className="manager-fieldset">
-                                <legend>Workspace access</legend>
+                                <legend><T>Workspace access</T></legend>
                                 <div className="manager-checkbox-grid">
                                     {modules.map((module) => (
                                         <label className="manager-checkbox-option" key={module.id}>
@@ -431,8 +432,8 @@ export default function Manager() {
                                 </div>
                             </fieldset>
                             <div className="manager-modal-actions">
-                                <button className="manager-secondary-button" type="button" onClick={() => setMemberFormOpen(false)}>Cancel</button>
-                                <button className="manager-primary-button" type="submit">Add member</button>
+                                <button className="manager-secondary-button" type="button" onClick={() => setMemberFormOpen(false)}><T>Cancel</T></button>
+                                <button className="manager-primary-button" type="submit"><T>Add member</T></button>
                             </div>
                         </form>
                     </section>
@@ -443,19 +444,19 @@ export default function Manager() {
                 <div className="manager-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setTaskFormOpen(false); }}>
                     <section className="manager-modal" role="dialog" aria-modal="true" aria-labelledby="add-task-title">
                         <div className="manager-modal-heading">
-                            <div><span className="manager-eyebrow">DAILY OPERATIONS</span><h2 id="add-task-title">Assign a task</h2></div>
+                            <div><span className="manager-eyebrow"><T>DAILY OPERATIONS</T></span><h2 id="add-task-title"><T>Assign a task</T></h2></div>
                             <button className="manager-modal-close" type="button" aria-label="Close dialog" onClick={() => setTaskFormOpen(false)}>×</button>
                         </div>
                         <form onSubmit={addTask}>
-                            <label className="manager-field">Task
+                            <label className="manager-field"><T>Task</T>
                                 <input value={taskForm.title} onChange={(event) => setTaskForm({ ...taskForm, title: event.target.value })} placeholder="What needs to be done?" maxLength={100} required />
                             </label>
-                            <label className="manager-field">Workspace area
+                            <label className="manager-field"><T>Workspace area</T>
                                 <select value={taskForm.module} onChange={(event) => updateTaskModule(event.target.value)}>
                                     {modules.map((module) => <option key={module.id} value={module.id}>{module.label}</option>)}
                                 </select>
                             </label>
-                            <label className="manager-field">Assign to
+                            <label className="manager-field"><T>Assign to</T>
                                 <select
                                     value={taskForm.assigneeId}
                                     onChange={(event) => setTaskForm({ ...taskForm, assigneeId: event.target.value })}
@@ -466,13 +467,13 @@ export default function Manager() {
                                     {availableTaskAssignees.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
                                 </select>
                             </label>
-                            <label className="manager-field">Due
+                            <label className="manager-field"><T>Due</T>
                                 <input value={taskForm.due} onChange={(event) => setTaskForm({ ...taskForm, due: event.target.value })} placeholder="e.g. Today · 4:00 PM" maxLength={40} />
                             </label>
-                            {!availableTaskAssignees.length && <p className="manager-form-help">No active team member currently has access to this area. Update team permissions first.</p>}
+                            {!availableTaskAssignees.length && <p className="manager-form-help"><T>No active team member currently has access to this area. Update team permissions first.</T></p>}
                             <div className="manager-modal-actions">
-                                <button className="manager-secondary-button" type="button" onClick={() => setTaskFormOpen(false)}>Cancel</button>
-                                <button className="manager-primary-button" type="submit" disabled={!availableTaskAssignees.length}>Assign task</button>
+                                <button className="manager-secondary-button" type="button" onClick={() => setTaskFormOpen(false)}><T>Cancel</T></button>
+                                <button className="manager-primary-button" type="submit" disabled={!availableTaskAssignees.length}><T>Assign task</T></button>
                             </div>
                         </form>
                     </section>

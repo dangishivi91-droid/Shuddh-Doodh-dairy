@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useApi, useApiList } from "../api";
@@ -178,10 +179,10 @@ export default function Sales() {
     <main className="sales-page">
       <header className="sales-header">
         <div>
-          <button className="sales-back" type="button" onClick={() => navigate("/home")}>← Dashboard</button>
-          <p className="sales-eyebrow">SHUDDH DAIRY FARM · REVENUE & DELIVERY</p>
-          <h1>Sales</h1>
-          <p className="sales-subtitle">Review daily and monthly sales across products, areas, and delivery routes.</p>
+          <button className="sales-back" type="button" onClick={() => navigate("/home")}><T>← Dashboard</T></button>
+          <p className="sales-eyebrow"><T>SHUDDH DAIRY FARM · REVENUE & DELIVERY</T></p>
+          <h1><T>Sales</T></h1>
+          <p className="sales-subtitle"><T>Review daily and monthly sales across products, areas, and delivery routes.</T></p>
         </div>
         <button className="sales-primary-button" type="button" onClick={() => { setNotice(""); setFormOpen((open) => !open); }}>
           {formOpen ? "Close form" : "+ Record delivery"}
@@ -191,7 +192,7 @@ export default function Sales() {
       <section className="sales-toolbar" aria-label="Sales period">
         <div className="sales-period-toggle">
           {["Daily", "Monthly"].map((item) => (
-            <button key={item} type="button" className={period === item ? "active" : ""} onClick={() => setPeriod(item)}>{item}</button>
+            <button key={item} type="button" className={period === item ? "active" : ""} onClick={() => setPeriod(item)}><T>{item}</T></button>
           ))}
         </div>
         <label className="sales-date-picker">
@@ -211,54 +212,54 @@ export default function Sales() {
       <section className="sales-summary" aria-label={`${period} sales summary`}>
         <article className="sales-summary-card">
           <span className="sales-summary-icon green">₹</span>
-          <span className="sales-summary-label">Sales revenue</span>
+          <span className="sales-summary-label"><T>Sales revenue</T></span>
           <strong>{formatCurrency(salesTotal)}</strong>
-          <small>{period.toLowerCase()} delivered and extra orders</small>
+          <small>{period.toLowerCase()} <T>delivered and extra orders</T></small>
         </article>
         <article className="sales-summary-card">
           <span className="sales-summary-icon blue">✓</span>
-          <span className="sales-summary-label">Delivered</span>
+          <span className="sales-summary-label"><T>Delivered</T></span>
           <strong>{deliveredCount}</strong>
-          <small>Completed regular deliveries</small>
+          <small><T>Completed regular deliveries</T></small>
         </article>
         <article className="sales-summary-card">
           <span className="sales-summary-icon amber">＋</span>
-          <span className="sales-summary-label">Extra deliveries</span>
+          <span className="sales-summary-label"><T>Extra deliveries</T></span>
           <strong>{extraCount}</strong>
-          <small>Additional orders completed</small>
+          <small><T>Additional orders completed</T></small>
         </article>
         <article className="sales-summary-card">
           <span className="sales-summary-icon rose">↷</span>
-          <span className="sales-summary-label">Skipped / cancelled</span>
+          <span className="sales-summary-label"><T>Skipped / cancelled</T></span>
           <strong>{skippedCount + cancelledCount}</strong>
-          <small>{skippedCount} skipped · {cancelledCount} cancelled</small>
+          <small>{skippedCount} <T>skipped ·</T> {cancelledCount} <T>cancelled</T></small>
         </article>
       </section>
 
       {formOpen && (
         <section className="sales-form-card" aria-labelledby="delivery-form-title">
           <div className="sales-section-heading">
-            <div><span className="sales-eyebrow">DELIVERY RECORD</span><h2 id="delivery-form-title">Add a delivery</h2></div>
+            <div><span className="sales-eyebrow"><T>DELIVERY RECORD</T></span><h2 id="delivery-form-title"><T>Add a delivery</T></h2></div>
           </div>
           <form className="sales-form" onSubmit={recordDelivery}>
-            <label>Customer<input value={form.customer} onChange={(event) => setForm({ ...form, customer: event.target.value })} placeholder="Customer name" required maxLength={70} /></label>
-            <label>Product<select value={form.productId || String(products[0]?.id ?? "")} onChange={(event) => setForm({ ...form, productId: event.target.value })} required><option value="" disabled>Select a product</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
-            <label>Quantity<input type="number" min="0.01" step="0.01" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} required /></label>
-            <label>Area<input value={form.area} onChange={(event) => setForm({ ...form, area: event.target.value })} required maxLength={40} /></label>
-            <label>Route<input value={form.route} onChange={(event) => setForm({ ...form, route: event.target.value })} required maxLength={40} /></label>
-            <label>Date<input type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required /></label>
-            <label>Delivery status<select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}>{statuses.map((status) => <option key={status}>{status}</option>)}</select></label>
-            <button className="sales-primary-button" type="submit">Save delivery</button>
+            <label><T>Customer</T><input value={form.customer} onChange={(event) => setForm({ ...form, customer: event.target.value })} placeholder="Customer name" required maxLength={70} /></label>
+            <label><T>Product</T><select value={form.productId || String(products[0]?.id ?? "")} onChange={(event) => setForm({ ...form, productId: event.target.value })} required><option value="" disabled>Select a product</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
+            <label><T>Quantity</T><input type="number" min="0.01" step="0.01" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} required /></label>
+            <label><T>Area</T><input value={form.area} onChange={(event) => setForm({ ...form, area: event.target.value })} required maxLength={40} /></label>
+            <label><T>Route</T><input value={form.route} onChange={(event) => setForm({ ...form, route: event.target.value })} required maxLength={40} /></label>
+            <label><T>Date</T><input type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required /></label>
+            <label><T>Delivery status</T><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}>{statuses.map((status) => <option key={status}>{status}</option>)}</select></label>
+            <button className="sales-primary-button" type="submit"><T>Save delivery</T></button>
           </form>
         </section>
       )}
 
       <section className="sales-breakdown-card">
         <div className="sales-section-heading sales-breakdown-heading">
-          <div><span className="sales-eyebrow">SALES PERFORMANCE</span><h2>Breakdown</h2></div>
+          <div><span className="sales-eyebrow"><T>SALES PERFORMANCE</T></span><h2><T>Breakdown</T></h2></div>
           <div className="sales-breakdown-tabs" role="tablist" aria-label="Sales breakdown">
             {["Product", "Area", "Route"].map((item) => (
-              <button key={item} type="button" role="tab" aria-selected={breakdown === item} className={breakdown === item ? "active" : ""} onClick={() => setBreakdown(item)}>{item}-wise</button>
+              <button key={item} type="button" role="tab" aria-selected={breakdown === item} className={breakdown === item ? "active" : ""} onClick={() => setBreakdown(item)}>{item}<T>-wise</T></button>
             ))}
           </div>
         </div>
@@ -267,8 +268,8 @@ export default function Sales() {
             <thead>
               <tr>
                 <th>{breakdown}</th>
-                {breakdown === "Product" && <th>Quantity sold</th>}
-                <th>Deliveries</th><th>Extra</th><th>Skipped</th><th>Cancelled</th><th>Sales value</th>
+                {breakdown === "Product" && <th><T>Quantity sold</T></th>}
+                <th><T>Deliveries</T></th><th><T>Extra</T></th><th><T>Skipped</T></th><th><T>Cancelled</T></th><th><T>Sales value</T></th>
               </tr>
             </thead>
             <tbody>
@@ -282,7 +283,7 @@ export default function Sales() {
                     <td className="sales-value">{formatCurrency(row.revenue)}</td>
                   </tr>
                 );
-              }) : <tr><td className="sales-empty" colSpan={breakdown === "Product" ? 7 : 6}>No sales data for this period.</td></tr>}
+              }) : <tr><td className="sales-empty" colSpan={breakdown === "Product" ? 7 : 6}><T>No sales data for this period.</T></td></tr>}
             </tbody>
           </table>
         </div>
@@ -290,9 +291,9 @@ export default function Sales() {
 
       <section className="sales-register-card">
         <div className="sales-section-heading sales-register-heading">
-          <div><span className="sales-eyebrow">DELIVERY OPERATIONS</span><h2>Delivery register</h2></div>
+          <div><span className="sales-eyebrow"><T>DELIVERY OPERATIONS</T></span><h2><T>Delivery register</T></h2></div>
           <label className="sales-status-filter">
-            <span className="sales-visually-hidden">Filter by delivery status</span>
+            <span className="sales-visually-hidden"><T>Filter by delivery status</T></span>
             <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
               <option>All statuses</option>
               {statuses.map((status) => <option key={status}>{status}</option>)}
@@ -301,7 +302,7 @@ export default function Sales() {
         </div>
         <div className="sales-table-wrap">
           <table className="sales-table delivery-table">
-            <thead><tr><th>Date</th><th>Customer</th><th>Product</th><th>Area</th><th>Route</th><th>Quantity</th><th>Status</th><th>Sales value</th></tr></thead>
+            <thead><tr><th><T>Date</T></th><th><T>Customer</T></th><th><T>Product</T></th><th><T>Area</T></th><th><T>Route</T></th><th><T>Quantity</T></th><th><T>Status</T></th><th><T>Sales value</T></th></tr></thead>
             <tbody>
               {visibleDeliveries.length ? visibleDeliveries.map((delivery) => {
                 const product = products.find((item) => item.id === delivery.product);
@@ -313,7 +314,7 @@ export default function Sales() {
                     <td className="sales-value">{formatCurrency(getRevenue(delivery, products))}</td>
                   </tr>
                 );
-              }) : <tr><td className="sales-empty" colSpan="8">No deliveries match this period and status.</td></tr>}
+              }) : <tr><td className="sales-empty" colSpan="8"><T>No deliveries match this period and status.</T></td></tr>}
             </tbody>
           </table>
         </div>

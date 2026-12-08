@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useApi, useApiList } from "../api";
@@ -14,7 +15,7 @@ const sections = [
 ];
 
 function DataTable({ headers, rows }) {
-  return <div className="vendor-table-wrap"><table className="vendor-table"><thead><tr>{headers.map((header) => <th key={header}>{header}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody></table></div>;
+  return <div className="vendor-table-wrap"><table className="vendor-table"><thead><tr>{headers.map((header) => <th key={header}><T>{header}</T></th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody></table></div>;
 }
 
 function formatCurrency(value) {
@@ -113,26 +114,26 @@ export default function Vendor({ onBack }) {
     <div className="vendor-page">
       <style>{styles}</style>
       <header className="vendor-header">
-        <div><div className="vendor-breadcrumb">Vendors <span>/</span> Vendor detail</div><h1>Vendor detail</h1></div>
-        <div style={{ display: "flex", alignItems: "center", gap: 9 }}>{vendors.length > 0 && <select value={vendor ? String(vendor.id) : ""} onChange={(event) => setSelectedId(event.target.value)} aria-label="Select vendor">{vendors.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>}<button onClick={() => setFormOpen((open) => !open)}>{formOpen ? "Close" : "+ Add vendor"}</button>{onBack && <button onClick={onBack} style={{ border: "1px solid #dce5d9", background: "#fff", color: "#45674a", borderRadius: 6, padding: "7px 11px", fontSize: 11, cursor: "pointer" }}>← Dashboard</button>}<span className="vendor-status">{vendor?.is_active ? "Active vendor" : "Inactive vendor"}</span></div>
+        <div><div className="vendor-breadcrumb"><T>Vendors</T> <span>/</span> <T>Vendor detail</T></div><h1><T>Vendor detail</T></h1></div>
+        <div style={{ display: "flex", alignItems: "center", gap: 9 }}>{vendors.length > 0 && <select value={vendor ? String(vendor.id) : ""} onChange={(event) => setSelectedId(event.target.value)} aria-label="Select vendor">{vendors.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>}<button onClick={() => setFormOpen((open) => !open)}>{formOpen ? "Close" : "+ Add vendor"}</button>{onBack && <button onClick={onBack} style={{ border: "1px solid #dce5d9", background: "#fff", color: "#45674a", borderRadius: 6, padding: "7px 11px", fontSize: 11, cursor: "pointer" }}><T>← Dashboard</T></button>}<span className="vendor-status">{vendor?.is_active ? "Active vendor" : "Inactive vendor"}</span></div>
       </header>
 
       {(vendorsError || collectionsError || ledger.error) && <p role="alert">{vendorsError || collectionsError || ledger.error}</p>}
-      {formOpen && <form onSubmit={addVendor} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 10, padding: 14, marginBottom: 14, background: "#fff", borderRadius: 8 }}><label>Name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} maxLength={100} required /></label><label>Phone<input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} maxLength={20} /></label><label>Village<input value={form.village} onChange={(event) => setForm({ ...form, village: event.target.value })} maxLength={100} /></label><label>Milk type<select value={form.milk_type} onChange={(event) => setForm({ ...form, milk_type: event.target.value })}><option>Cow milk</option><option>Buffalo milk</option></select></label><button type="submit">Save vendor</button></form>}
+      {formOpen && <form onSubmit={addVendor} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 10, padding: 14, marginBottom: 14, background: "#fff", borderRadius: 8 }}><label><T>Name</T><input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} maxLength={100} required /></label><label><T>Phone</T><input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} maxLength={20} /></label><label><T>Village</T><input value={form.village} onChange={(event) => setForm({ ...form, village: event.target.value })} maxLength={100} /></label><label><T>Milk type</T><select value={form.milk_type} onChange={(event) => setForm({ ...form, milk_type: event.target.value })}><option>Cow milk</option><option>Buffalo milk</option></select></label><button type="submit"><T>Save vendor</T></button></form>}
       {vendor ? <section className="vendor-profile">
         <div className="vendor-avatar">{vendor.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("")}</div>
-        <div className="vendor-name"><h2>{vendor.name}</h2><span>VEN-{String(vendor.id).padStart(4, "0")} · {vendor.milk_type || "Milk supplier"}</span></div>
-        <div className="vendor-contact"><span>Phone<strong>{vendor.phone || "—"}</strong></span><span>Village<strong>{vendor.village || "—"}</strong></span><span>Since<strong>{vendor.joined_on || "—"}</strong></span></div>
-      </section> : <section className="vendor-profile"><div className="vendor-name"><h2>No vendor records yet</h2><span>Add a vendor to get started.</span></div></section>}
+        <div className="vendor-name"><h2>{vendor.name}</h2><span><T>VEN-</T>{String(vendor.id).padStart(4, "0")} · {vendor.milk_type || "Milk supplier"}</span></div>
+        <div className="vendor-contact"><span><T>Phone</T><strong>{vendor.phone || "—"}</strong></span><span><T>Village</T><strong>{vendor.village || "—"}</strong></span><span><T>Since</T><strong>{vendor.joined_on || "—"}</strong></span></div>
+      </section> : <section className="vendor-profile"><div className="vendor-name"><h2><T>No vendor records yet</T></h2><span><T>Add a vendor to get started.</T></span></div></section>}
 
       <section className="vendor-summary">
-        <div><small>Today’s collection</small><strong>{todayCollections.reduce((sum, item) => sum + Number(item.quantity), 0).toFixed(2)} L</strong></div>
-        <div><small>This month</small><strong>{monthCollections.reduce((sum, item) => sum + Number(item.quantity), 0).toFixed(2)} L</strong></div>
-        <div><small>Payable balance</small><strong>{formatCurrency(Math.max(0, payable))}</strong></div>
+        <div><small><T>Today’s collection</T></small><strong>{todayCollections.reduce((sum, item) => sum + Number(item.quantity), 0).toFixed(2)} L</strong></div>
+        <div><small><T>This month</T></small><strong>{monthCollections.reduce((sum, item) => sum + Number(item.quantity), 0).toFixed(2)} L</strong></div>
+        <div><small><T>Payable balance</T></small><strong>{formatCurrency(Math.max(0, payable))}</strong></div>
       </section>
 
       <nav className="vendor-tabs" aria-label="Vendor sections">
-        {sections.map((item) => <button key={item} className={section === item ? "active" : ""} onClick={() => setSection(item)}>{item}</button>)}
+        {sections.map((item) => <button key={item} className={section === item ? "active" : ""} onClick={() => setSection(item)}><T>{item}</T></button>)}
       </nav>
 
       <section className="vendor-content"><h3>{section}</h3>{content()}</section>

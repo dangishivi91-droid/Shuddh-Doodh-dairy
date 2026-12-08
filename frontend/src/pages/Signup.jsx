@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useEffect, useState } from 'react'
 import { API_BASE_URL } from '../apiConfig'
 import { useNavigate } from 'react-router-dom'
@@ -68,9 +69,9 @@ export default function Signup() {
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-header">
-          <div className="auth-logo">SD</div>
-          <h1>Create Account</h1>
-          <p>Customer account: see your deliveries and bills</p>
+          <div className="auth-logo"><T>SD</T></div>
+          <h1><T>Create Account</T></h1>
+          <p><T>Customer account: see your deliveries and bills</T></p>
         </div>
 
         {(error || authError) && (
@@ -82,7 +83,7 @@ export default function Signup() {
         <form className="auth-form" onSubmit={handleSubmit}>
           {dairies.length > 1 && (
             <div className="form-group">
-              <label htmlFor="signup-dairy">Your dairy</label>
+              <label htmlFor="signup-dairy"><T>Your dairy</T></label>
               <select id="signup-dairy" name="dairy" value={form.dairy} onChange={handleChange} required>
                 <option value="">Choose your dairy</option>
                 {dairies.map((d) => <option key={d.slug} value={d.slug}>{d.name}</option>)}
@@ -90,7 +91,7 @@ export default function Signup() {
             </div>
           )}
           <div className="form-group">
-            <label htmlFor="signup-name">Full Name</label>
+            <label htmlFor="signup-name"><T>Full Name</T></label>
             <input
               id="signup-name"
               name="name"
@@ -104,7 +105,7 @@ export default function Signup() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="signup-phone">Phone Number</label>
+            <label htmlFor="signup-phone"><T>Phone Number</T></label>
             <input
               id="signup-phone"
               name="phone"
@@ -119,7 +120,7 @@ export default function Signup() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="signup-email">Email (optional)</label>
+            <label htmlFor="signup-email"><T>Email (optional)</T></label>
             <input
               id="signup-email"
               name="email"
@@ -132,7 +133,7 @@ export default function Signup() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="signup-address">Address</label>
+            <label htmlFor="signup-address"><T>Address</T></label>
             <input
               id="signup-address"
               name="address"
@@ -145,7 +146,7 @@ export default function Signup() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="signup-password">Password</label>
+            <label htmlFor="signup-password"><T>Password</T></label>
             <input
               id="signup-password"
               name="password"
@@ -160,7 +161,7 @@ export default function Signup() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="signup-confirm">Confirm password</label>
+            <label htmlFor="signup-confirm"><T>Confirm password</T></label>
             <input
               id="signup-confirm"
               name="confirm"
@@ -183,13 +184,13 @@ export default function Signup() {
         </form>
 
         <div className="auth-footer">
-          <p>Already have an account?</p>
+          <p><T>Already have an account?</T></p>
           <button
             type="button"
             className="auth-link"
             onClick={() => navigate('/login')}
           >
-            Sign in
+            <T>Sign in</T>
           </button>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useCallback, useEffect, useState } from "react";
 import { useApi, useApiList } from "../api";
 import Branches from "../Components/Branches";
@@ -49,25 +50,25 @@ function Summary() {
     <>
       {notice}
       <section className="ops-cards">
-        <article><span>Products tracked</span><b>{rows.length}</b></article>
-        <article><span>Low stock</span><b>{low.length}</b></article>
-        <article><span>Stock value</span><b>₹{qty(value)}</b></article>
+        <article><span><T>Products tracked</T></span><b>{rows.length}</b></article>
+        <article><span><T>Low stock</T></span><b>{low.length}</b></article>
+        <article><span><T>Stock value</T></span><b>₹{qty(value)}</b></article>
       </section>
       <section className="ops-panel">
         <div className="ops-toolbar">
-          <label>From<input type="date" value={range.from} onChange={(e) => { setLoading(true); setRange({ ...range, from: e.target.value }); }} /></label>
-          <label>To<input type="date" value={range.to} onChange={(e) => { setLoading(true); setRange({ ...range, to: e.target.value }); }} /></label>
-          <button className="ops-btn" type="button" onClick={() => window.print()}>Print</button>
+          <label><T>From</T><input type="date" value={range.from} onChange={(e) => { setLoading(true); setRange({ ...range, from: e.target.value }); }} /></label>
+          <label><T>To</T><input type="date" value={range.to} onChange={(e) => { setLoading(true); setRange({ ...range, to: e.target.value }); }} /></label>
+          <button className="ops-btn" type="button" onClick={() => window.print()}><T>Print</T></button>
           <ExportCsv filename={`stock-${range.from}-to-${range.to}`} />
         </div>
-        {loading ? <p className="ops-empty" role="status">Loading stock...</p> : rows.length === 0 ? (
-          <p className="ops-empty">No tracked products yet.</p>
+        {loading ? <p className="ops-empty" role="status"><T>Loading stock...</T></p> : rows.length === 0 ? (
+          <p className="ops-empty"><T>No tracked products yet.</T></p>
         ) : (
           <table className="ops-table">
             <thead><tr>
-              <th>Product</th><th className="num">Opening</th><th className="num">Bought in</th><th className="num">Produced</th>
-              <th className="num">Returned</th><th className="num">Sold</th><th className="num">Used in production</th>
-              <th className="num">Wastage</th><th className="num">Adjustment</th><th className="num">Closing</th><th>Status</th>
+              <th><T>Product</T></th><th className="num"><T>Opening</T></th><th className="num"><T>Bought in</T></th><th className="num"><T>Produced</T></th>
+              <th className="num"><T>Returned</T></th><th className="num"><T>Sold</T></th><th className="num"><T>Used in production</T></th>
+              <th className="num"><T>Wastage</T></th><th className="num"><T>Adjustment</T></th><th className="num"><T>Closing</T></th><th><T>Status</T></th>
             </tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.product_id}>
@@ -115,30 +116,30 @@ function Production({ products, canEdit }) {
       {notice}
       {canEdit && (
         <section className="ops-panel">
-          <h2>New production batch</h2>
-          <p className="ops-hint">Milk used is taken out of stock and the product made is added. Record what actually came out; yield is never assumed.</p>
+          <h2><T>New production batch</T></h2>
+          <p className="ops-hint"><T>Milk used is taken out of stock and the product made is added. Record what actually came out; yield is never assumed.</T></p>
           <form className="ops-form" onSubmit={save}>
-            <label>Date<input type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
-            <label>Milk / input used<select required value={form.input_product} onChange={(e) => setForm({ ...form, input_product: e.target.value })}>
+            <label><T>Date</T><input type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
+            <label><T>Milk / input used</T><select required value={form.input_product} onChange={(e) => setForm({ ...form, input_product: e.target.value })}>
               <option value="">Choose…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select></label>
-            <label>Input quantity<input required type="number" min="0.01" step="0.01" value={form.input_quantity} onChange={(e) => setForm({ ...form, input_quantity: e.target.value })} /></label>
-            <label>Product made<select required value={form.output_product} onChange={(e) => setForm({ ...form, output_product: e.target.value })}>
+            <label><T>Input quantity</T><input required type="number" min="0.01" step="0.01" value={form.input_quantity} onChange={(e) => setForm({ ...form, input_quantity: e.target.value })} /></label>
+            <label><T>Product made</T><select required value={form.output_product} onChange={(e) => setForm({ ...form, output_product: e.target.value })}>
               <option value="">Choose…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select></label>
-            <label>Output quantity<input required type="number" min="0" step="0.01" value={form.output_quantity} onChange={(e) => setForm({ ...form, output_quantity: e.target.value })} /></label>
-            <label>Wastage (of output)<input type="number" min="0" step="0.01" value={form.wastage_quantity} onChange={(e) => setForm({ ...form, wastage_quantity: e.target.value })} /></label>
-            <label>Notes<input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
-            <button className="ops-btn primary" type="submit">Save batch {yieldPreview && `(${yieldPreview})`}</button>
+            <label><T>Output quantity</T><input required type="number" min="0" step="0.01" value={form.output_quantity} onChange={(e) => setForm({ ...form, output_quantity: e.target.value })} /></label>
+            <label><T>Wastage (of output)</T><input type="number" min="0" step="0.01" value={form.wastage_quantity} onChange={(e) => setForm({ ...form, wastage_quantity: e.target.value })} /></label>
+            <label><T>Notes</T><input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
+            <button className="ops-btn primary" type="submit"><T>Save batch</T> {yieldPreview && `(${yieldPreview})`}</button>
           </form>
         </section>
       )}
       <section className="ops-panel">
-        <h2>Batches</h2>
+        <h2><T>Batches</T></h2>
         <ExportCsv filename="production-batches" />
-        {batches.length === 0 ? <p className="ops-empty">No production batches yet.</p> : (
+        {batches.length === 0 ? <p className="ops-empty"><T>No production batches yet.</T></p> : (
           <table className="ops-table">
-            <thead><tr><th>Batch</th><th>Date</th><th>Input</th><th>Output</th><th className="num">Wastage</th><th className="num">Yield</th><th>By</th><th>Notes</th></tr></thead>
+            <thead><tr><th><T>Batch</T></th><th><T>Date</T></th><th><T>Input</T></th><th><T>Output</T></th><th className="num"><T>Wastage</T></th><th className="num"><T>Yield</T></th><th><T>By</T></th><th><T>Notes</T></th></tr></thead>
             <tbody>{batches.map((b) => (
               <tr key={b.id}>
                 <td>{b.batch_no}</td><td>{b.date}</td>
@@ -190,23 +191,23 @@ function Counts({ products, canApprove }) {
     <>
       {notice}
       <section className="ops-panel">
-        <h2>Enter physical count</h2>
-        <p className="ops-hint">The system quantity is filled in automatically. A difference only changes stock after the owner or manager approves it.</p>
+        <h2><T>Enter physical count</T></h2>
+        <p className="ops-hint"><T>The system quantity is filled in automatically. A difference only changes stock after the owner or manager approves it.</T></p>
         <form className="ops-form" onSubmit={save}>
-          <label>Product<select required value={form.product} onChange={(e) => setForm({ ...form, product: e.target.value })}>
+          <label><T>Product</T><select required value={form.product} onChange={(e) => setForm({ ...form, product: e.target.value })}>
             <option value="">Choose…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select></label>
-          <label>Counted quantity<input required type="number" min="0" step="0.01" value={form.counted_quantity} onChange={(e) => setForm({ ...form, counted_quantity: e.target.value })} /></label>
-          <label>Reason for difference<input value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
-          <button className="ops-btn primary" type="submit">Save count</button>
+          <label><T>Counted quantity</T><input required type="number" min="0" step="0.01" value={form.counted_quantity} onChange={(e) => setForm({ ...form, counted_quantity: e.target.value })} /></label>
+          <label><T>Reason for difference</T><input value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
+          <button className="ops-btn primary" type="submit"><T>Save count</T></button>
         </form>
       </section>
       <section className="ops-panel">
-        <h2>Counts</h2>
+        <h2><T>Counts</T></h2>
         <ExportCsv filename="stock-counts" />
-        {counts.length === 0 ? <p className="ops-empty">No stock counts yet.</p> : (
+        {counts.length === 0 ? <p className="ops-empty"><T>No stock counts yet.</T></p> : (
           <table className="ops-table">
-            <thead><tr><th>Date</th><th>Product</th><th className="num">System</th><th className="num">Counted</th><th className="num">Difference</th><th>Reason</th><th>Status</th>{canApprove && <th>Actions</th>}</tr></thead>
+            <thead><tr><th><T>Date</T></th><th><T>Product</T></th><th className="num"><T>System</T></th><th className="num"><T>Counted</T></th><th className="num"><T>Difference</T></th><th><T>Reason</T></th><th><T>Status</T></th>{canApprove && <th><T>Actions</T></th>}</tr></thead>
             <tbody>{counts.map((c) => (
               <tr key={c.id}>
                 <td>{c.date}</td><td>{c.product_name}</td>
@@ -214,8 +215,8 @@ function Counts({ products, canApprove }) {
                 <td className="num">{qty(c.variance)} {c.unit}</td><td>{c.reason || "—"}</td>
                 <td><span className={`ops-pill ${c.status === "approved" ? "good" : c.status === "pending" ? "warn" : "bad"}`}>{c.status}</span></td>
                 {canApprove && <td>{c.status === "pending" && <div className="ops-actions">
-                  <button className="ops-btn primary" type="button" onClick={() => decide(c, "approve")}>Approve</button>
-                  <button className="ops-btn danger" type="button" onClick={() => decide(c, "reject")}>Reject</button>
+                  <button className="ops-btn primary" type="button" onClick={() => decide(c, "approve")}><T>Approve</T></button>
+                  <button className="ops-btn danger" type="button" onClick={() => decide(c, "reject")}><T>Reject</T></button>
                 </div>}</td>}
               </tr>
             ))}</tbody>
@@ -236,14 +237,14 @@ export default function StockProduction() {
     <main className="ops-page">
       <header className="ops-header">
         <div>
-          <p className="ops-eyebrow">STOCK & PRODUCTION</p>
-          <h1>Stock & production</h1>
-          <p>Raw milk comes in from collections, packets go out with deliveries, and batches turn milk into products.</p>
+          <p className="ops-eyebrow"><T>STOCK & PRODUCTION</T></p>
+          <h1><T>Stock & production</T></h1>
+          <p><T>Raw milk comes in from collections, packets go out with deliveries, and batches turn milk into products.</T></p>
         </div>
       </header>
       <nav className="ops-tabs" aria-label="Stock sections">
         {TABS.map((t) => (
-          <button key={t.id} type="button" className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)} aria-pressed={tab === t.id}>{t.label}</button>
+          <button key={t.id} type="button" className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)} aria-pressed={tab === t.id}><T>{t.label}</T></button>
         ))}
       </nav>
       {tab === "summary" && <Summary />}

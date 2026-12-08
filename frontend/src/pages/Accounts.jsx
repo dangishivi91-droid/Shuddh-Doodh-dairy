@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useCallback, useEffect, useState } from "react";
 import { useApi, useApiList } from "../api";
 import { useAuth } from "../context/AuthContext";
@@ -72,37 +73,37 @@ function Expenses() {
     <>
       {notice}
       <section className="ops-panel">
-        <h2>Add expense</h2>
+        <h2><T>Add expense</T></h2>
         <form className="ops-form" onSubmit={save}>
-          <label>Date<input type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
-          <label>Category<select required value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+          <label><T>Date</T><input type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
+          <label><T>Category</T><select required value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
             <option value="">Choose…</option>{categories.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select></label>
-          <label>Amount<input type="number" required min="0.01" step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
-          <label>Paid by<select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
+          <label><T>Amount</T><input type="number" required min="0.01" step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
+          <label><T>Paid by</T><select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
             {METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select></label>
-          <label>Paid to<input value={form.payee} onChange={(e) => setForm({ ...form, payee: e.target.value })} /></label>
-          <label>Notes<input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
-          <label>Bill photo or PDF (max 5 MB)<input key={fileKey} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setFile(e.target.files[0] || null)} /></label>
-          <button className="ops-btn primary" type="submit">Save expense</button>
-          <button className="ops-btn" type="button" onClick={addCategory}>New category</button>
+          <label><T>Paid to</T><input value={form.payee} onChange={(e) => setForm({ ...form, payee: e.target.value })} /></label>
+          <label><T>Notes</T><input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
+          <label><T>Bill photo or PDF (max 5 MB)</T><input key={fileKey} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setFile(e.target.files[0] || null)} /></label>
+          <button className="ops-btn primary" type="submit"><T>Save expense</T></button>
+          <button className="ops-btn" type="button" onClick={addCategory}><T>New category</T></button>
         </form>
       </section>
       <section className="ops-panel">
-        <h2>Expenses</h2>
+        <h2><T>Expenses</T></h2>
         <ExportCsv filename="expenses" />
-        {expenses.length === 0 ? <p className="ops-empty">No expenses yet.</p> : (
+        {expenses.length === 0 ? <p className="ops-empty"><T>No expenses yet.</T></p> : (
           <table className="ops-table">
-            <thead><tr><th>Date</th><th>Category</th><th>Paid to</th><th>Notes</th><th>Paid by</th><th className="num">Amount</th><th>Status</th><th>Actions</th></tr></thead>
+            <thead><tr><th><T>Date</T></th><th><T>Category</T></th><th><T>Paid to</T></th><th><T>Notes</T></th><th><T>Paid by</T></th><th className="num"><T>Amount</T></th><th><T>Status</T></th><th><T>Actions</T></th></tr></thead>
             <tbody>{expenses.map((x) => (
               <tr key={x.id}>
                 <td>{x.date}</td><td>{x.category_name}</td><td>{x.payee || "—"}</td><td>{x.notes}{x.void_reason ? ` (void: ${x.void_reason})` : ""}</td>
                 <td>{x.method}</td><td className="num">{rupees(x.amount)}</td>
                 <td><span className={`ops-pill ${x.status === "posted" ? "good" : "bad"}`}>{x.status}</span></td>
                 <td><div className="ops-actions">
-                  {x.has_attachment && <button className="ops-btn" type="button" onClick={() => downloadFile(`expenses/${x.id}/attachment`, "bill").catch((e) => show(e.message, true))}>Bill</button>}
-                  {x.status === "posted" && <button className="ops-btn danger" type="button" onClick={() => voidExpense(x)}>Void</button>}
+                  {x.has_attachment && <button className="ops-btn" type="button" onClick={() => downloadFile(`expenses/${x.id}/attachment`, "bill").catch((e) => show(e.message, true))}><T>Bill</T></button>}
+                  {x.status === "posted" && <button className="ops-btn danger" type="button" onClick={() => voidExpense(x)}><T>Void</T></button>}
                 </div></td>
               </tr>
             ))}</tbody>
@@ -142,45 +143,45 @@ function Overview({ canSetOpening }) {
       {notice}
       <section className="ops-panel">
         <div className="ops-toolbar">
-          <label>From<input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></label>
-          <label>To<input type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></label>
-          <button className="ops-btn" type="button" onClick={() => window.print()}>Print / save PDF</button>
+          <label><T>From</T><input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></label>
+          <label><T>To</T><input type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></label>
+          <button className="ops-btn" type="button" onClick={() => window.print()}><T>Print / save PDF</T></button>
         </div>
       </section>
-      {!data ? <p className="ops-empty" role="status">Loading…</p> : (
+      {!data ? <p className="ops-empty" role="status"><T>Loading…</T></p> : (
         <>
           <section className="ops-panel">
-            <h2>Profit estimate (by transaction date)</h2>
+            <h2><T>Profit estimate (by transaction date)</T></h2>
             <p className="ops-hint">{data.margin_note}</p>
             <section className="ops-cards">
-              <article><span>Sales (delivered)</span><b>{rupees(data.sales)}</b></article>
-              <article><span>Milk purchased</span><b>{rupees(data.procurement)}</b></article>
-              <article><span>Expenses</span><b>{rupees(data.expenses)}</b></article>
-              <article><span>Operating margin</span><b>{rupees(data.operating_margin)}</b></article>
-              <article><span>Customers owe</span><b>{rupees(data.receivables)}</b></article>
-              <article><span>You owe vendors</span><b>{rupees(data.payables)}</b></article>
+              <article><span><T>Sales (delivered)</T></span><b>{rupees(data.sales)}</b></article>
+              <article><span><T>Milk purchased</T></span><b>{rupees(data.procurement)}</b></article>
+              <article><span><T>Expenses</T></span><b>{rupees(data.expenses)}</b></article>
+              <article><span><T>Operating margin</T></span><b>{rupees(data.operating_margin)}</b></article>
+              <article><span><T>Customers owe</T></span><b>{rupees(data.receivables)}</b></article>
+              <article><span><T>You owe vendors</T></span><b>{rupees(data.payables)}</b></article>
             </section>
           </section>
           <section className="ops-panel">
-            <h2>Cash flow (money actually moved)</h2>
+            <h2><T>Cash flow (money actually moved)</T></h2>
             <ExportCsv filename={`cash-flow-${range.from}-to-${range.to}`} />
             <table className="ops-table">
-              <thead><tr><th>Account</th><th className="num">Received</th><th className="num">Paid vendors</th><th className="num">Expenses</th><th className="num">Balance on {range.to}</th>{canSetOpening && <th>Opening</th>}</tr></thead>
+              <thead><tr><th><T>Account</T></th><th className="num"><T>Received</T></th><th className="num"><T>Paid vendors</T></th><th className="num"><T>Expenses</T></th><th className="num"><T>Balance on</T> {range.to}</th>{canSetOpening && <th><T>Opening</T></th>}</tr></thead>
               <tbody>{KINDS.map(([k, label]) => (
                 <tr key={k}>
                   <td>{label}</td><td className="num">{rupees(data.flows.received[k])}</td><td className="num">{rupees(data.flows.paid_vendors[k])}</td>
                   <td className="num">{rupees(data.flows.expenses[k])}</td><td className="num">{rupees(data.balances[k])}</td>
-                  {canSetOpening && <td><button className="ops-btn" type="button" onClick={() => setOpening(k, label)}>Set</button></td>}
+                  {canSetOpening && <td><button className="ops-btn" type="button" onClick={() => setOpening(k, label)}><T>Set</T></button></td>}
                 </tr>
               ))}</tbody>
             </table>
-            <p>Net cash flow: <b>{rupees(data.net_cash_flow)}</b></p>
+            <p><T>Net cash flow:</T> <b>{rupees(data.net_cash_flow)}</b></p>
           </section>
           <section className="ops-panel">
-            <h2>Expenses by category</h2>
-            {data.expense_by_category.length === 0 ? <p className="ops-empty">No expenses in these dates.</p> : (
+            <h2><T>Expenses by category</T></h2>
+            {data.expense_by_category.length === 0 ? <p className="ops-empty"><T>No expenses in these dates.</T></p> : (
               <table className="ops-table">
-                <thead><tr><th>Category</th><th className="num">Amount</th></tr></thead>
+                <thead><tr><th><T>Category</T></th><th className="num"><T>Amount</T></th></tr></thead>
                 <tbody>{data.expense_by_category.map((c) => <tr key={c.category}><td>{c.category}</td><td className="num">{rupees(c.amount)}</td></tr>)}</tbody>
               </table>
             )}
@@ -235,25 +236,25 @@ function Closing() {
       {notice}
       <section className="ops-panel">
         <div className="ops-toolbar">
-          <label>Day<input type="date" value={day} onChange={(e) => { setData(null); setDay(e.target.value); }} /></label>
-          <button className="ops-btn" type="button" onClick={() => window.print()}>Print / save PDF</button>
+          <label><T>Day</T><input type="date" value={day} onChange={(e) => { setData(null); setDay(e.target.value); }} /></label>
+          <button className="ops-btn" type="button" onClick={() => window.print()}><T>Print / save PDF</T></button>
         </div>
         {closing && (
-          <p className="ops-notice">Closed (revision {closing.revision}) by {closing.closed_by || "—"}. {closing.notes}</p>
+          <p className="ops-notice"><T>Closed (revision</T> {closing.revision}<T>) by</T> {closing.closed_by || "—"}. {closing.notes}</p>
         )}
         {closing?.changes_after_close.length > 0 && (
           <div className="ops-notice error">
-            <b>Changed after closing:</b>
+            <b><T>Changed after closing:</T></b>
             <ul>{closing.changes_after_close.map((c) => <li key={c}>{c}</li>)}</ul>
           </div>
         )}
       </section>
-      {!live ? <p className="ops-empty" role="status">Loading…</p> : (
+      {!live ? <p className="ops-empty" role="status"><T>Loading…</T></p> : (
         <>
           <section className="ops-panel">
-            <h2>Stock for the day</h2>
+            <h2><T>Stock for the day</T></h2>
             <table className="ops-table">
-              <thead><tr><th>Product</th><th className="num">Opening</th><th className="num">In</th><th className="num">Sold</th><th className="num">Used</th><th className="num">Wastage</th><th className="num">Adjustment</th><th className="num">Expected closing</th></tr></thead>
+              <thead><tr><th><T>Product</T></th><th className="num"><T>Opening</T></th><th className="num"><T>In</T></th><th className="num"><T>Sold</T></th><th className="num"><T>Used</T></th><th className="num"><T>Wastage</T></th><th className="num"><T>Adjustment</T></th><th className="num"><T>Expected closing</T></th></tr></thead>
               <tbody>{live.stock.map((s) => (
                 <tr key={s.product_id}><td>{s.product}</td><td className="num">{s.opening}</td>
                   <td className="num">{(Number(s.purchase) + Number(s.production) + Number(s.return)).toFixed(2)}</td>
@@ -261,20 +262,20 @@ function Closing() {
                   <td className="num">{s.adjustment}</td><td className="num"><b>{s.closing}</b></td></tr>
               ))}</tbody>
             </table>
-            <p className="ops-hint">Enter physical counts in Stock &amp; production → Stock count; they need approval.</p>
+            <p className="ops-hint"><T>Enter physical counts in Stock &amp; production → Stock count; they need approval.</T></p>
           </section>
           <section className="ops-panel">
-            <h2>Needs attention</h2>
+            <h2><T>Needs attention</T></h2>
             <ul>
               {Object.entries(EXCEPTION_LABELS).map(([key, label]) => <li key={key}>{label}: <b>{live.exceptions[key]}</b></li>)}
-              {live.exceptions.possible_duplicate_payments.map((d) => <li key={d}>Possible duplicate payment: <b>{d}</b></li>)}
+              {live.exceptions.possible_duplicate_payments.map((d) => <li key={d}><T>Possible duplicate payment:</T> <b>{d}</b></li>)}
             </ul>
           </section>
           <section className="ops-panel">
-            <h2>Money count and close</h2>
+            <h2><T>Money count and close</T></h2>
             <form onSubmit={close}>
               <table className="ops-table">
-                <thead><tr><th>Account</th><th className="num">Received</th><th className="num">Paid out</th><th className="num">Books say</th><th>You counted</th></tr></thead>
+                <thead><tr><th><T>Account</T></th><th className="num"><T>Received</T></th><th className="num"><T>Paid out</T></th><th className="num"><T>Books say</T></th><th><T>You counted</T></th></tr></thead>
                 <tbody>{KINDS.map(([k, label]) => (
                   <tr key={k}><td>{label}</td><td className="num">{rupees(live.money.received[k])}</td>
                     <td className="num">{rupees(Number(live.money.paid_vendors[k]) + Number(live.money.expenses[k]))}</td>
@@ -283,16 +284,16 @@ function Closing() {
                 ))}</tbody>
               </table>
               <div className="ops-form">
-                <label>Notes (required if the count differs)<input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+                <label><T>Notes (required if the count differs)</T><input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
                 <button className="ops-btn primary" type="submit">{closing ? "Close again" : "Close the day"}</button>
               </div>
             </form>
           </section>
           {data.history.length > 0 && (
             <section className="ops-panel">
-              <h2>Earlier closings</h2>
+              <h2><T>Earlier closings</T></h2>
               <table className="ops-table">
-                <thead><tr><th>Date</th><th className="num">Revision</th><th>Money difference</th><th>Notes</th></tr></thead>
+                <thead><tr><th><T>Date</T></th><th className="num"><T>Revision</T></th><th><T>Money difference</T></th><th><T>Notes</T></th></tr></thead>
                 <tbody>{data.history.map((h) => (
                   <tr key={`${h.date}-${h.revision}`}><td>{h.date}</td><td className="num">{h.revision}</td>
                     <td>{Object.entries(h.variance).map(([k, v]) => `${k} ${v}`).join(", ") || "None"}</td><td>{h.notes}</td></tr>
@@ -315,14 +316,14 @@ export default function Accounts() {
     <main className="ops-page">
       <header className="ops-header">
         <div>
-          <p className="ops-eyebrow">MONEY</p>
-          <h1>Expenses & closing</h1>
-          <p>Record what the dairy spends, see profit and cash separately, and close each day.</p>
+          <p className="ops-eyebrow"><T>MONEY</T></p>
+          <h1><T>Expenses & closing</T></h1>
+          <p><T>Record what the dairy spends, see profit and cash separately, and close each day.</T></p>
         </div>
       </header>
       <nav className="ops-tabs" aria-label="Money sections">
         {TABS.map((t) => (
-          <button key={t.id} type="button" className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)} aria-pressed={tab === t.id}>{t.label}</button>
+          <button key={t.id} type="button" className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)} aria-pressed={tab === t.id}><T>{t.label}</T></button>
         ))}
       </nav>
       {tab === "expenses" && <Expenses />}

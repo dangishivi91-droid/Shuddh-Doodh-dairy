@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApi, useApiList } from "../api";
 import { useAuth } from "../context/AuthContext";
@@ -71,37 +72,37 @@ function QuickEntry({ vendors }) {
       <Notice notice={notice} />
       <section className="ops-panel">
         <div className="ops-toolbar">
-          <label>Date<input type="date" value={day} onChange={(e) => setDay(e.target.value)} /></label>
-          <label>Session<select value={shift} onChange={(e) => setShift(e.target.value)}><option>Morning</option><option>Evening</option></select></label>
+          <label><T>Date</T><input type="date" value={day} onChange={(e) => setDay(e.target.value)} /></label>
+          <label><T>Session</T><select value={shift} onChange={(e) => setShift(e.target.value)}><option>Morning</option><option>Evening</option></select></label>
         </div>
         <form className="ops-form" onSubmit={save}>
-          <label>Vendor
+          <label><T>Vendor</T>
             <input ref={vendorInput} list="vendor-options" required autoFocus value={row.vendor} onChange={set("vendor")} placeholder="Type name" />
             <datalist id="vendor-options">{vendors.map((v) => <option key={v.id} value={v.name} />)}</datalist>
           </label>
-          <label>Milk type<select value={row.milk_type} onChange={set("milk_type")}>{MILK_TYPES.map((m) => <option key={m}>{m}</option>)}</select></label>
-          <label>Qty (L)<input required type="number" min="0.1" step="0.1" value={row.quantity} onChange={set("quantity")} /></label>
-          <label>Fat %<input required type="number" min="0" step="0.1" value={row.fat} onChange={set("fat")} /></label>
-          <label>SNF %<input required type="number" min="0" step="0.1" value={row.snf} onChange={set("snf")} /></label>
-          <label>Temp °C<input type="number" step="0.1" value={row.temperature} onChange={set("temperature")} /></label>
-          <label>Quality<select value={row.result} onChange={set("result")}><option>Passed</option><option>Needs review</option><option>Rejected</option></select></label>
-          <button className="ops-btn primary" type="submit">Save & next ↵</button>
+          <label><T>Milk type</T><select value={row.milk_type} onChange={set("milk_type")}>{MILK_TYPES.map((m) => <option key={m}>{m}</option>)}</select></label>
+          <label><T>Qty (L)</T><input required type="number" min="0.1" step="0.1" value={row.quantity} onChange={set("quantity")} /></label>
+          <label><T>Fat %</T><input required type="number" min="0" step="0.1" value={row.fat} onChange={set("fat")} /></label>
+          <label><T>SNF %</T><input required type="number" min="0" step="0.1" value={row.snf} onChange={set("snf")} /></label>
+          <label><T>Temp °C</T><input type="number" step="0.1" value={row.temperature} onChange={set("temperature")} /></label>
+          <label><T>Quality</T><select value={row.result} onChange={set("result")}><option>Passed</option><option>Needs review</option><option>Rejected</option></select></label>
+          <button className="ops-btn primary" type="submit"><T>Save & next ↵</T></button>
         </form>
         {preview && (
           <p className="ops-empty" role="status">
-            Rate {rupees(preview.rate)} ({preview.rule || (preview.source === "none" ? "no rate rule set" : preview.source)}) · Gross {rupees(preview.gross)}
+            <T>Rate</T> {rupees(preview.rate)} ({preview.rule || (preview.source === "none" ? "no rate rule set" : preview.source)}<T>) · Gross</T> {rupees(preview.gross)}
             {Number(preview.deduction) > 0 && ` · Deduction ${rupees(preview.deduction)}`}
-            {Number(preview.bonus) > 0 && ` · Bonus ${rupees(preview.bonus)}`} · <b>Payable {rupees(preview.net)}</b>
+            {Number(preview.bonus) > 0 && ` · Bonus ${rupees(preview.bonus)}`} · <b><T>Payable</T> {rupees(preview.net)}</b>
           </p>
         )}
       </section>
       <section className="ops-panel">
-        <h2>Saved in this session</h2>
-        {saved.length === 0 ? <p className="ops-empty">Entries you save appear here.</p> : (
+        <h2><T>Saved in this session</T></h2>
+        {saved.length === 0 ? <p className="ops-empty"><T>Entries you save appear here.</T></p> : (
           <table className="ops-table">
-            <thead><tr><th>Vendor</th><th>Milk</th><th className="num">Qty</th><th className="num">Fat</th><th className="num">SNF</th><th className="num">Rate</th><th className="num">Payable</th></tr></thead>
+            <thead><tr><th><T>Vendor</T></th><th><T>Milk</T></th><th className="num"><T>Qty</T></th><th className="num"><T>Fat</T></th><th className="num"><T>SNF</T></th><th className="num"><T>Rate</T></th><th className="num"><T>Payable</T></th></tr></thead>
             <tbody>{saved.map((r) => <tr key={r.id}><td>{r.vendor_name}</td><td>{r.milk_type}</td><td className="num">{r.quantity}</td><td className="num">{r.fat}</td><td className="num">{r.snf}</td><td className="num">{rupees(r.rate_per_litre)}</td><td className="num">{rupees(r.net_amount)}</td></tr>)}</tbody>
-            <tfoot><tr><td colSpan={2}>Total</td><td className="num">{total.qty.toFixed(2)}</td><td colSpan={3} /><td className="num">{rupees(total.net)}</td></tr></tfoot>
+            <tfoot><tr><td colSpan={2}><T>Total</T></td><td className="num">{total.qty.toFixed(2)}</td><td colSpan={3} /><td className="num">{rupees(total.net)}</td></tr></tfoot>
           </table>
         )}
       </section>
@@ -172,40 +173,40 @@ function RateRules({ vendors, canEdit }) {
       <Notice notice={notice} />
       {canEdit && (
         <section className="ops-panel">
-          <h2>New rate rule</h2>
+          <h2><T>New rate rule</T></h2>
           <form className="ops-form" onSubmit={save}>
-            <label>Rule name<input required value={form.name} onChange={set("name")} placeholder="e.g. Cow milk Dec" /></label>
-            <label>Vendor<select value={form.vendor} onChange={set("vendor")}><option value="">All vendors</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
-            <label>Milk type<select value={form.milk_type} onChange={set("milk_type")}><option value="">Any</option>{MILK_TYPES.map((m) => <option key={m}>{m}</option>)}</select></label>
-            <label>Method<select value={form.method} onChange={set("method")}>{METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-            {form.method === "fixed" && <label>Rate per litre<input required type="number" step="0.01" min="0" value={form.fixed_rate} onChange={set("fixed_rate")} /></label>}
-            {(form.method === "fat" || form.method === "fat_snf") && <label>₹ per 1% fat<input required type="number" step="0.001" min="0" value={form.fat_rate} onChange={set("fat_rate")} /></label>}
-            {form.method === "fat_snf" && <label>₹ per 1% SNF<input required type="number" step="0.001" min="0" value={form.snf_rate} onChange={set("snf_rate")} /></label>}
-            {form.method === "slab" && <label style={{ gridColumn: "1 / -1" }}>Slabs (one per line: fat range, min SNF, rate)
+            <label><T>Rule name</T><input required value={form.name} onChange={set("name")} placeholder="e.g. Cow milk Dec" /></label>
+            <label><T>Vendor</T><select value={form.vendor} onChange={set("vendor")}><option value="">All vendors</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
+            <label><T>Milk type</T><select value={form.milk_type} onChange={set("milk_type")}><option value="">Any</option>{MILK_TYPES.map((m) => <option key={m}>{m}</option>)}</select></label>
+            <label><T>Method</T><select value={form.method} onChange={set("method")}>{METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            {form.method === "fixed" && <label><T>Rate per litre</T><input required type="number" step="0.01" min="0" value={form.fixed_rate} onChange={set("fixed_rate")} /></label>}
+            {(form.method === "fat" || form.method === "fat_snf") && <label><T>₹ per 1% fat</T><input required type="number" step="0.001" min="0" value={form.fat_rate} onChange={set("fat_rate")} /></label>}
+            {form.method === "fat_snf" && <label><T>₹ per 1% SNF</T><input required type="number" step="0.001" min="0" value={form.snf_rate} onChange={set("snf_rate")} /></label>}
+            {form.method === "slab" && <label style={{ gridColumn: "1 / -1" }}><T>Slabs (one per line: fat range, min SNF, rate)</T>
               <textarea rows={4} required value={form.slabsText} onChange={set("slabsText")} placeholder={"3-3.9, 8, 36\n4-10, 8, 44"} style={{ border: "1px solid #dbe3d8", borderRadius: 8, padding: 8, font: "14px Inter, sans-serif" }} />
             </label>}
-            <label>Min fat %<input type="number" step="0.1" min="0" value={form.min_fat} onChange={set("min_fat")} /></label>
-            <label>Min SNF %<input type="number" step="0.1" min="0" value={form.min_snf} onChange={set("min_snf")} /></label>
-            <label>Cut per L if below min<input type="number" step="0.01" min="0" value={form.deduction_per_litre} onChange={set("deduction_per_litre")} /></label>
-            <label>Bonus per L<input type="number" step="0.01" min="0" value={form.bonus_per_litre} onChange={set("bonus_per_litre")} /></label>
-            <label>Effective from<input required type="date" value={form.effective_from} onChange={set("effective_from")} /></label>
-            <label>Effective to<input type="date" value={form.effective_to} onChange={set("effective_to")} /></label>
-            <button className="ops-btn primary" type="submit">Save rule</button>
+            <label><T>Min fat %</T><input type="number" step="0.1" min="0" value={form.min_fat} onChange={set("min_fat")} /></label>
+            <label><T>Min SNF %</T><input type="number" step="0.1" min="0" value={form.min_snf} onChange={set("min_snf")} /></label>
+            <label><T>Cut per L if below min</T><input type="number" step="0.01" min="0" value={form.deduction_per_litre} onChange={set("deduction_per_litre")} /></label>
+            <label><T>Bonus per L</T><input type="number" step="0.01" min="0" value={form.bonus_per_litre} onChange={set("bonus_per_litre")} /></label>
+            <label><T>Effective from</T><input required type="date" value={form.effective_from} onChange={set("effective_from")} /></label>
+            <label><T>Effective to</T><input type="date" value={form.effective_to} onChange={set("effective_to")} /></label>
+            <button className="ops-btn primary" type="submit"><T>Save rule</T></button>
           </form>
         </section>
       )}
       <section className="ops-panel">
-        <h2>Rate rules</h2>
-        <p className="ops-empty">The most specific rule wins: vendor + milk type, then vendor, then milk type, then all vendors. Old collections keep the rate they were saved with.</p>
-        {rules.length === 0 ? <p className="ops-empty">No rate rules yet. Without a rule, collections are saved with rate ₹0 unless the owner enters a rate.</p> : (
+        <h2><T>Rate rules</T></h2>
+        <p className="ops-empty"><T>The most specific rule wins: vendor + milk type, then vendor, then milk type, then all vendors. Old collections keep the rate they were saved with.</T></p>
+        {rules.length === 0 ? <p className="ops-empty"><T>No rate rules yet. Without a rule, collections are saved with rate ₹0 unless the owner enters a rate.</T></p> : (
           <table className="ops-table">
-            <thead><tr><th>Name</th><th>Vendor</th><th>Milk</th><th>Rate</th><th>Quality</th><th>Valid</th>{canEdit && <th />}</tr></thead>
+            <thead><tr><th><T>Name</T></th><th><T>Vendor</T></th><th><T>Milk</T></th><th><T>Rate</T></th><th><T>Quality</T></th><th><T>Valid</T></th>{canEdit && <th />}</tr></thead>
             <tbody>{rules.map((r) => (
               <tr key={r.id}>
                 <td>{r.name}</td><td>{r.vendor_name || "All"}</td><td>{r.milk_type || "Any"}</td><td>{describe(r)}</td>
                 <td>{Number(r.min_fat) || Number(r.min_snf) ? `min ${r.min_fat}/${r.min_snf}, cut ${rupees(r.deduction_per_litre)}` : "—"}{Number(r.bonus_per_litre) ? `, bonus ${rupees(r.bonus_per_litre)}` : ""}</td>
                 <td>{r.effective_from} → {r.effective_to || "open"}</td>
-                {canEdit && <td>{!r.effective_to && <button className="ops-btn" type="button" onClick={() => endRule(r)}>Set end date</button>}</td>}
+                {canEdit && <td>{!r.effective_to && <button className="ops-btn" type="button" onClick={() => endRule(r)}><T>Set end date</T></button>}</td>}
               </tr>
             ))}</tbody>
           </table>
@@ -249,40 +250,40 @@ function VendorPayments({ vendors }) {
     <>
       <Notice notice={notice} />
       <section className="ops-panel">
-        <h2>Amount to pay vendors</h2>
+        <h2><T>Amount to pay vendors</T></h2>
         <ExportCsv filename="vendor-payables" />
         <table className="ops-table">
-          <thead><tr><th>Vendor</th><th>Cycle</th><th>UPI</th><th>Last supply</th><th className="num">Payable</th><th /></tr></thead>
+          <thead><tr><th><T>Vendor</T></th><th><T>Cycle</T></th><th><T>UPI</T></th><th><T>Last supply</T></th><th className="num"><T>Payable</T></th><th /></tr></thead>
           <tbody>{payables.map((p) => (
             <tr key={p.vendor_id}><td>{p.vendor}</td><td>{p.payment_cycle}</td><td>{p.upi_id || "—"}</td><td>{p.last_supply || "—"}</td>
               <td className="num">{Number(p.balance) < 0 ? `Advance ${rupees(-p.balance)}` : rupees(p.balance)}</td>
-              <td>{Number(p.balance) > 0 && <button className="ops-btn" type="button" onClick={() => setForm({ ...blank, vendor: `${p.vendor_id}`, amount: p.balance })}>Pay</button>}</td></tr>
+              <td>{Number(p.balance) > 0 && <button className="ops-btn" type="button" onClick={() => setForm({ ...blank, vendor: `${p.vendor_id}`, amount: p.balance })}><T>Pay</T></button>}</td></tr>
           ))}</tbody>
-          <tfoot><tr><td colSpan={4}>Total payable</td><td className="num">{rupees(payables.reduce((s, p) => s + Math.max(Number(p.balance), 0), 0))}</td><td /></tr></tfoot>
+          <tfoot><tr><td colSpan={4}><T>Total payable</T></td><td className="num">{rupees(payables.reduce((s, p) => s + Math.max(Number(p.balance), 0), 0))}</td><td /></tr></tfoot>
         </table>
       </section>
       <section className="ops-panel">
-        <h2>Record vendor payment</h2>
+        <h2><T>Record vendor payment</T></h2>
         <form className="ops-form" onSubmit={save}>
-          <label>Vendor<select required value={form.vendor} onChange={set("vendor")}><option value="">Choose…</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
-          <label>Amount (₹)<input required type="number" min="0.01" step="0.01" value={form.amount} onChange={set("amount")} /></label>
-          <label>Type<select value={form.kind} onChange={set("kind")}><option value="payment">Payment</option><option value="advance">Advance</option></select></label>
-          <label>Method<select value={form.method} onChange={set("method")}>{PAY_METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          <label>Date<input type="date" value={form.date} onChange={set("date")} /></label>
-          <label>Reference<input value={form.reference} onChange={set("reference")} /></label>
-          <button className="ops-btn primary" type="submit">Save payment</button>
+          <label><T>Vendor</T><select required value={form.vendor} onChange={set("vendor")}><option value="">Choose…</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
+          <label><T>Amount (₹)</T><input required type="number" min="0.01" step="0.01" value={form.amount} onChange={set("amount")} /></label>
+          <label><T>Type</T><select value={form.kind} onChange={set("kind")}><option value="payment">Payment</option><option value="advance">Advance</option></select></label>
+          <label><T>Method</T><select value={form.method} onChange={set("method")}>{PAY_METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label><T>Date</T><input type="date" value={form.date} onChange={set("date")} /></label>
+          <label><T>Reference</T><input value={form.reference} onChange={set("reference")} /></label>
+          <button className="ops-btn primary" type="submit"><T>Save payment</T></button>
         </form>
       </section>
       <section className="ops-panel">
-        <h2>Vendor payments</h2>
+        <h2><T>Vendor payments</T></h2>
         <ExportCsv filename="vendor-payments" />
-        {payments.length === 0 ? <p className="ops-empty">No vendor payments yet.</p> : (
+        {payments.length === 0 ? <p className="ops-empty"><T>No vendor payments yet.</T></p> : (
           <table className="ops-table">
-            <thead><tr><th>Date</th><th>Vendor</th><th>Type</th><th>Method</th><th>Reference</th><th className="num">Amount</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th><T>Date</T></th><th><T>Vendor</T></th><th><T>Type</T></th><th><T>Method</T></th><th><T>Reference</T></th><th className="num"><T>Amount</T></th><th><T>Status</T></th><th /></tr></thead>
             <tbody>{payments.map((p) => (
               <tr key={p.id}><td>{p.date}</td><td>{p.vendor_name}</td><td>{p.kind}</td><td>{p.method}</td><td>{p.reference || "—"}</td><td className="num">{rupees(p.amount)}</td>
                 <td><span className={`ops-pill ${p.status === "reversed" ? "bad" : "good"}`}>{p.status}</span></td>
-                <td>{p.status === "posted" && <button className="ops-btn danger" type="button" onClick={() => reverse(p)}>Reverse</button>}</td></tr>
+                <td>{p.status === "posted" && <button className="ops-btn danger" type="button" onClick={() => reverse(p)}><T>Reverse</T></button>}</td></tr>
             ))}</tbody>
           </table>
         )}
@@ -322,31 +323,31 @@ function Statement({ vendors }) {
   return (
     <section className="ops-panel">
       <div className="ops-toolbar">
-        <label>Vendor<select value={vendor} onChange={(e) => setVendor(e.target.value)}><option value="">Choose…</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
-        <label>From<input type="date" value={range[0]} onChange={(e) => setRange([e.target.value, range[1]])} /></label>
-        <label>To<input type="date" value={range[1]} onChange={(e) => setRange([range[0], e.target.value])} /></label>
-        {data && <button className="ops-btn" type="button" onClick={() => window.print()}>Print statement</button>}
-        {vendor && canCreateLogin && <button className="ops-btn" type="button" onClick={createLogin}>Give vendor a login</button>}
+        <label><T>Vendor</T><select value={vendor} onChange={(e) => setVendor(e.target.value)}><option value="">Choose…</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
+        <label><T>From</T><input type="date" value={range[0]} onChange={(e) => setRange([e.target.value, range[1]])} /></label>
+        <label><T>To</T><input type="date" value={range[1]} onChange={(e) => setRange([range[0], e.target.value])} /></label>
+        {data && <button className="ops-btn" type="button" onClick={() => window.print()}><T>Print statement</T></button>}
+        {vendor && canCreateLogin && <button className="ops-btn" type="button" onClick={createLogin}><T>Give vendor a login</T></button>}
         {data && <ExportCsv filename={`vendor-statement-${vendor}-${range[0]}-to-${range[1]}`} />}
       </div>
       {error && <p className="ops-notice error">{error}</p>}
-      {!vendor && <p className="ops-empty">Choose a vendor to see milk supplied, quality, payments and balance for the dates.</p>}
+      {!vendor && <p className="ops-empty"><T>Choose a vendor to see milk supplied, quality, payments and balance for the dates.</T></p>}
       {data && (
         <>
-          <h2>{data.vendor} · {data.start} to {data.end}</h2>
+          <h2>{data.vendor} · {data.start} <T>to</T> {data.end}</h2>
           <section className="ops-cards">
-            <article><span>Milk supplied</span><b>{data.summary.quantity} L</b></article>
-            <article><span>Avg fat / SNF</span><b>{data.summary.avg_fat}% / {data.summary.avg_snf}%</b></article>
-            <article><span>Purchase value</span><b>{rupees(data.summary.purchase_value)}</b></article>
-            <article><span>Balance now</span><b>{rupees(data.balance)}</b></article>
+            <article><span><T>Milk supplied</T></span><b>{data.summary.quantity} L</b></article>
+            <article><span><T>Avg fat / SNF</T></span><b>{data.summary.avg_fat}% / {data.summary.avg_snf}%</b></article>
+            <article><span><T>Purchase value</T></span><b>{rupees(data.summary.purchase_value)}</b></article>
+            <article><span><T>Balance now</T></span><b>{rupees(data.balance)}</b></article>
           </section>
           <table className="ops-table">
-            <thead><tr><th>Date</th><th>Details</th><th className="num">Payable</th><th className="num">Paid</th><th className="num">Balance</th></tr></thead>
+            <thead><tr><th><T>Date</T></th><th><T>Details</T></th><th className="num"><T>Payable</T></th><th className="num"><T>Paid</T></th><th className="num"><T>Balance</T></th></tr></thead>
             <tbody>
-              <tr><td>—</td><td>Opening balance</td><td /><td /><td className="num">{rupees(data.opening)}</td></tr>
+              <tr><td>—</td><td><T>Opening balance</T></td><td /><td /><td className="num">{rupees(data.opening)}</td></tr>
               {data.rows.map((r) => <tr key={r.id}><td>{r.date}</td><td>{r.description}</td><td className="num">{Number(r.payable) ? rupees(r.payable) : ""}</td><td className="num">{Number(r.paid) ? rupees(r.paid) : ""}</td><td className="num">{rupees(r.balance)}</td></tr>)}
             </tbody>
-            <tfoot><tr><td colSpan={4}>Closing balance</td><td className="num">{rupees(data.closing)}</td></tr></tfoot>
+            <tfoot><tr><td colSpan={4}><T>Closing balance</T></td><td className="num">{rupees(data.closing)}</td></tr></tfoot>
           </table>
         </>
       )}
@@ -370,13 +371,13 @@ export default function Procurement() {
     <main className="ops-page">
       <header className="ops-header">
         <div>
-          <p className="ops-eyebrow">MILK PROCUREMENT</p>
-          <h1>Procurement</h1>
-          <p>Fast milk entry with automatic rates, rate rules, vendor payments and statements.</p>
+          <p className="ops-eyebrow"><T>MILK PROCUREMENT</T></p>
+          <h1><T>Procurement</T></h1>
+          <p><T>Fast milk entry with automatic rates, rate rules, vendor payments and statements.</T></p>
         </div>
       </header>
       <nav className="ops-tabs" aria-label="Procurement sections">
-        {tabs.map((t) => <button key={t.id} type="button" className={tab === t.id ? "active" : ""} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
+        {tabs.map((t) => <button key={t.id} type="button" className={tab === t.id ? "active" : ""} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}><T>{t.label}</T></button>)}
       </nav>
       {tab === "entry" && <QuickEntry vendors={vendors} />}
       {tab === "rules" && <RateRules vendors={vendors} canEdit={full} />}

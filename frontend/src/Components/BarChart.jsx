@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useState } from "react";
 import "./BarChart.css";
 
@@ -22,7 +23,7 @@ export default function BarChart({ title, data, unit = "", horizontal = false })
         <b>{title}</b>
         <span>{active ? `${active.label}: ${format(active.value)}` : `Total ${format(total)}`}</span>
       </figcaption>
-      {max <= 0 ? <p className="ops-empty">No data in these dates.</p> : horizontal ? (
+      {max <= 0 ? <p className="ops-empty"><T>No data in these dates.</T></p> : horizontal ? (
         <ul className="chart-rows">
           {data.map((d) => (
             <li key={d.label} {...hover(d)}>

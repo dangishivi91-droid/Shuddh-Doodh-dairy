@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useState } from "react";
 import { useApi, useApiList } from "../api";
 import ExportCsv from "./ExportCsv";
@@ -38,31 +39,31 @@ export default function PriceRules({ customers, products, canEdit }) {
       {notice && <p className="ops-notice" role="status">{notice}</p>}
       {canEdit && (
         <section className="ops-panel">
-          <h2>New special price</h2>
-          <p className="ops-hint">A customer price beats a route price, which beats an area price. Old bills and deliveries never change.</p>
+          <h2><T>New special price</T></h2>
+          <p className="ops-hint"><T>A customer price beats a route price, which beats an area price. Old bills and deliveries never change.</T></p>
           <form className="ops-form" onSubmit={save}>
-            <label>Product<select required value={form.product} onChange={set("product")}>
+            <label><T>Product</T><select required value={form.product} onChange={set("product")}>
               <option value="">Choose…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name} (₹{p.sale_rate})</option>)}
             </select></label>
-            <label>Rate<input required type="number" min="0.01" step="0.01" value={form.rate} onChange={set("rate")} /></label>
-            <label>Customer (optional)<select value={form.customer} onChange={set("customer")}>
+            <label><T>Rate</T><input required type="number" min="0.01" step="0.01" value={form.rate} onChange={set("rate")} /></label>
+            <label><T>Customer (optional)</T><select value={form.customer} onChange={set("customer")}>
               <option value="">All</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></label>
-            <label>Route (optional)<input value={form.route} onChange={set("route")} /></label>
-            <label>Area (optional)<input value={form.area} onChange={set("area")} /></label>
-            <label>Bulk: from quantity<input type="number" min="0" step="0.25" value={form.min_quantity} onChange={set("min_quantity")} /></label>
-            <label>Starts<input required type="date" value={form.effective_from} onChange={set("effective_from")} /></label>
-            <label>Ends (optional)<input type="date" value={form.effective_to} onChange={set("effective_to")} /></label>
-            <button className="ops-btn primary" type="submit">Save price</button>
+            <label><T>Route (optional)</T><input value={form.route} onChange={set("route")} /></label>
+            <label><T>Area (optional)</T><input value={form.area} onChange={set("area")} /></label>
+            <label><T>Bulk: from quantity</T><input type="number" min="0" step="0.25" value={form.min_quantity} onChange={set("min_quantity")} /></label>
+            <label><T>Starts</T><input required type="date" value={form.effective_from} onChange={set("effective_from")} /></label>
+            <label><T>Ends (optional)</T><input type="date" value={form.effective_to} onChange={set("effective_to")} /></label>
+            <button className="ops-btn primary" type="submit"><T>Save price</T></button>
           </form>
         </section>
       )}
       <section className="ops-panel">
-        <h2>Special prices</h2>
+        <h2><T>Special prices</T></h2>
         <ExportCsv filename="special-prices" />
-        {rules.length === 0 ? <p className="ops-empty">No special prices. Everyone pays the product selling price.</p> : (
+        {rules.length === 0 ? <p className="ops-empty"><T>No special prices. Everyone pays the product selling price.</T></p> : (
           <table className="ops-table">
-            <thead><tr><th>Product</th><th className="num">Rate</th><th>For</th><th className="num">From qty</th><th>Dates</th><th>Status</th>{canEdit && <th>Actions</th>}</tr></thead>
+            <thead><tr><th><T>Product</T></th><th className="num"><T>Rate</T></th><th><T>For</T></th><th className="num"><T>From qty</T></th><th><T>Dates</T></th><th><T>Status</T></th>{canEdit && <th><T>Actions</T></th>}</tr></thead>
             <tbody>{rules.map((r) => (
               <tr key={r.id}>
                 <td>{r.product_name}</td><td className="num">{r.rate}</td>

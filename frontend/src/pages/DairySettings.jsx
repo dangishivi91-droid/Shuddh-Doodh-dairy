@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useEffect, useState } from "react";
 import { useApi } from "../api";
 import "./Ops.css";
@@ -35,18 +36,18 @@ export default function DairySettings() {
     <main className="ops-page">
       <header className="ops-header">
         <div>
-          <p className="ops-eyebrow">SETTINGS</p>
-          <h1>Dairy profile</h1>
-          <p>Business details printed on bills, and default settings for your dairy.</p>
+          <p className="ops-eyebrow"><T>SETTINGS</T></p>
+          <h1><T>Dairy profile</T></h1>
+          <p><T>Business details printed on bills, and default settings for your dairy.</T></p>
         </div>
       </header>
       {notice.text && <p className={`ops-notice${notice.error ? " error" : ""}`} role="status">{notice.text}</p>}
-      {!form ? <p className="ops-empty">Loading…</p> : (
+      {!form ? <p className="ops-empty"><T>Loading…</T></p> : (
         <>
           <section className="ops-cards">
-            <article><span>Plan</span><b style={{ textTransform: "capitalize" }}>{form.plan}</b></article>
-            <article><span>Plan valid till</span><b>{form.subscription_ends_on || "No end date"}</b></article>
-            <article><span>Status</span><b>{form.is_active ? "Active" : "Suspended"}</b></article>
+            <article><span><T>Plan</T></span><b style={{ textTransform: "capitalize" }}>{form.plan}</b></article>
+            <article><span><T>Plan valid till</T></span><b>{form.subscription_ends_on || "No end date"}</b></article>
+            <article><span><T>Status</T></span><b>{form.is_active ? "Active" : "Suspended"}</b></article>
           </section>
           <section className="ops-panel">
             <form className="ops-form" onSubmit={save}>
@@ -57,13 +58,13 @@ export default function DairySettings() {
               {field("gst_number", "GST number")}
               {field("logo_url", "Logo URL", { type: "url" })}
               {field("timezone", "Time zone")}
-              <label>Default language<select value={form.default_language} onChange={(e) => setForm({ ...form, default_language: e.target.value })}>
+              <label><T>Default language</T><select value={form.default_language} onChange={(e) => setForm({ ...form, default_language: e.target.value })}>
                 {LANGUAGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select></label>
               {field("invoice_prefix", "Bill number prefix", { pattern: "[A-Z0-9]{1,10}", title: "1-10 capital letters or digits" })}
               {field("payment_due_days", "Days to pay a bill", { type: "number", min: 0, max: 90 })}
               {field("request_cutoff_hour", "Customer requests for tomorrow close at (hour, 0-23)", { type: "number", min: 0, max: 23 })}
-              <button className="ops-btn primary" type="submit">Save settings</button>
+              <button className="ops-btn primary" type="submit"><T>Save settings</T></button>
             </form>
           </section>
         </>

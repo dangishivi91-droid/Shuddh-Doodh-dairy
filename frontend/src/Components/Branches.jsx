@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useCallback, useEffect, useState } from "react";
 import { useApi, useApiList } from "../api";
 import "../pages/Ops.css";
@@ -56,38 +57,38 @@ export default function Branches({ products, canEdit }) {
       {message && <p className="ops-notice" role="status">{message}</p>}
       {canEdit && (
         <section className="ops-panel">
-          <h2>Move stock</h2>
+          <h2><T>Move stock</T></h2>
           <form className="ops-form" onSubmit={send}>
-            <label>Product<select required value={form.product} onChange={set("product")}><option value="">Choose…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-            <label>From<select value={form.from_location} onChange={set("from_location")}>{places}</select></label>
-            <label>To<select value={form.to_location} onChange={set("to_location")}>{places}</select></label>
-            <label>Quantity<input required type="number" min="0.01" step="0.01" value={form.quantity} onChange={set("quantity")} /></label>
-            <label>Note<input value={form.note} maxLength={255} onChange={set("note")} /></label>
-            <button className="ops-btn primary" type="submit">Move</button>
+            <label><T>Product</T><select required value={form.product} onChange={set("product")}><option value="">Choose…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+            <label><T>From</T><select value={form.from_location} onChange={set("from_location")}>{places}</select></label>
+            <label><T>To</T><select value={form.to_location} onChange={set("to_location")}>{places}</select></label>
+            <label><T>Quantity</T><input required type="number" min="0.01" step="0.01" value={form.quantity} onChange={set("quantity")} /></label>
+            <label><T>Note</T><input value={form.note} maxLength={255} onChange={set("note")} /></label>
+            <button className="ops-btn primary" type="submit"><T>Move</T></button>
           </form>
           <form className="ops-form" onSubmit={addLocation}>
-            <label>New branch / location<input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
-            <button className="ops-btn" type="submit">Add location</button>
+            <label><T>New branch / location</T><input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
+            <button className="ops-btn" type="submit"><T>Add location</T></button>
           </form>
         </section>
       )}
       <section className="ops-panel">
-        <h2>Stock by location</h2>
+        <h2><T>Stock by location</T></h2>
         <table className="ops-table">
-          <thead><tr><th>Product</th><th className="num">Main</th>{stock.locations.map((l) => <th key={l.id} className="num">{l.name}</th>)}<th className="num">Total</th></tr></thead>
+          <thead><tr><th><T>Product</T></th><th className="num"><T>Main</T></th>{stock.locations.map((l) => <th key={l.id} className="num">{l.name}</th>)}<th className="num"><T>Total</T></th></tr></thead>
           <tbody>{stock.rows.map((row) => (
             <tr key={row.product}><td>{row.product} ({row.unit})</td><td className="num">{qty(row.main)}</td>{stock.locations.map((l) => <td key={l.id} className="num">{qty(row.branches[l.id] || 0)}</td>)}<td className="num">{qty(row.total)}</td></tr>
           ))}</tbody>
         </table>
       </section>
       <section className="ops-panel">
-        <h2>Transfers</h2>
-        {transfers.length === 0 ? <p className="ops-empty">No transfers yet.</p> : (
+        <h2><T>Transfers</T></h2>
+        {transfers.length === 0 ? <p className="ops-empty"><T>No transfers yet.</T></p> : (
           <table className="ops-table">
-            <thead><tr><th>Date</th><th>Product</th><th>From</th><th>To</th><th className="num">Quantity</th><th>Status</th>{canEdit && <th />}</tr></thead>
+            <thead><tr><th><T>Date</T></th><th><T>Product</T></th><th><T>From</T></th><th><T>To</T></th><th className="num"><T>Quantity</T></th><th><T>Status</T></th>{canEdit && <th />}</tr></thead>
             <tbody>{transfers.map((t) => (
               <tr key={t.id}><td>{t.date}</td><td>{t.product_name}</td><td>{t.from_name}</td><td>{t.to_name}</td><td className="num">{qty(t.quantity)}</td><td>{t.status}</td>
-                {canEdit && <td>{t.status === "posted" && <button className="ops-btn danger" type="button" onClick={() => reverse(t)}>Reverse</button>}</td>}
+                {canEdit && <td>{t.status === "posted" && <button className="ops-btn danger" type="button" onClick={() => reverse(t)}><T>Reverse</T></button>}</td>}
               </tr>
             ))}</tbody>
           </table>

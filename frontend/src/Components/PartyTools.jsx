@@ -1,3 +1,4 @@
+import T from "../i18n/T";
 import { useState } from "react";
 import { useApi, useApiList } from "../api";
 import { useAuth } from "../context/AuthContext";
@@ -50,19 +51,19 @@ function ImportCsv({ kind, onImported }) {
 
   return (
     <section className="ops-panel">
-      <h2>Import {kind} from CSV</h2>
-      <p className="ops-hint">Download the sample, fill it in Excel, save as CSV, then check it before importing.</p>
+      <h2><T>Import</T> {kind} <T>from CSV</T></h2>
+      <p className="ops-hint"><T>Download the sample, fill it in Excel, save as CSV, then check it before importing.</T></p>
       <div className="ops-toolbar">
-        <button className="ops-btn" type="button" onClick={sample}>Sample file</button>
-        <label>CSV file<input type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files[0] || null); setResult(null); setMessage(""); }} /></label>
-        <button className="ops-btn" type="button" disabled={!file || busy} onClick={() => send(false)}>Check file</button>
-        {result?.counts.new > 0 && <button className="ops-btn" type="button" disabled={busy} onClick={() => send(true)}>Import {result.counts.new} new</button>}
+        <button className="ops-btn" type="button" onClick={sample}><T>Sample file</T></button>
+        <label><T>CSV file</T><input type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files[0] || null); setResult(null); setMessage(""); }} /></label>
+        <button className="ops-btn" type="button" disabled={!file || busy} onClick={() => send(false)}><T>Check file</T></button>
+        {result?.counts.new > 0 && <button className="ops-btn" type="button" disabled={busy} onClick={() => send(true)}><T>Import</T> {result.counts.new} <T>new</T></button>}
       </div>
       {message && <p className="ops-notice" role="status">{message}</p>}
-      {result && <p>{result.counts.new} new · {result.counts.duplicate} duplicate · {result.counts.error} with errors</p>}
+      {result && <p>{result.counts.new} <T>new ·</T> {result.counts.duplicate} <T>duplicate ·</T> {result.counts.error} <T>with errors</T></p>}
       {skipped.length > 0 && (
         <table className="ops-table">
-          <thead><tr><th>Row</th><th>Name</th><th>Phone</th><th>Why skipped</th></tr></thead>
+          <thead><tr><th><T>Row</T></th><th><T>Name</T></th><th><T>Phone</T></th><th><T>Why skipped</T></th></tr></thead>
           <tbody>{skipped.map((row) => <tr key={row.row}><td>{row.row}</td><td>{row.name}</td><td>{row.phone}</td><td>{row.message}</td></tr>)}</tbody>
         </table>
       )}
@@ -106,26 +107,26 @@ function Documents({ field, party, canEdit }) {
 
   return (
     <section className="ops-panel">
-      <h2>Documents of {party.name}</h2>
-      <p className="ops-hint">PDF, JPG or PNG up to 5 MB. Visible to owner, manager and accountant only.</p>
+      <h2><T>Documents of</T> {party.name}</h2>
+      <p className="ops-hint"><T>PDF, JPG or PNG up to 5 MB. Visible to owner, manager and accountant only.</T></p>
       {canEdit && (
         <form className="ops-toolbar" onSubmit={add}>
-          <label>Title<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} required /></label>
-          <label>File<input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" required /></label>
-          <button className="ops-btn" type="submit">Upload</button>
+          <label><T>Title</T><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} required /></label>
+          <label><T>File</T><input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" required /></label>
+          <button className="ops-btn" type="submit"><T>Upload</T></button>
         </form>
       )}
       {(message || error) && <p className="ops-notice" role="status">{message || error}</p>}
-      {data.length === 0 ? <p className="ops-empty">No documents.</p> : (
+      {data.length === 0 ? <p className="ops-empty"><T>No documents.</T></p> : (
         <table className="ops-table">
-          <thead><tr><th>Title</th><th>Added</th><th /></tr></thead>
+          <thead><tr><th><T>Title</T></th><th><T>Added</T></th><th /></tr></thead>
           <tbody>{data.map((item) => (
             <tr key={item.id}>
               <td>{item.title}</td>
               <td>{item.created_at.slice(0, 10)}</td>
               <td className="ops-actions">
-                <button className="ops-btn" type="button" onClick={() => downloadFile(`documents/${item.id}/download`, item.title).catch((e) => setMessage(e.message))}>Download</button>
-                {canEdit && <button className="ops-btn" type="button" onClick={() => remove(item)}>Delete</button>}
+                <button className="ops-btn" type="button" onClick={() => downloadFile(`documents/${item.id}/download`, item.title).catch((e) => setMessage(e.message))}><T>Download</T></button>
+                {canEdit && <button className="ops-btn" type="button" onClick={() => remove(item)}><T>Delete</T></button>}
               </td>
             </tr>
           ))}</tbody>
