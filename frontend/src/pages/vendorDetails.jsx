@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useApi, useApiList } from "../api";
+import PartyTools from "../Components/PartyTools";
 
 const sections = [
   "Daily collection",
@@ -136,6 +137,7 @@ export default function Vendor({ onBack }) {
       </nav>
 
       <section className="vendor-content"><h3>{section}</h3>{content()}</section>
+      <PartyTools kind="vendors" party={vendor} onImported={reloadVendors} />
       {notice && <p role="status">{notice}</p>}
     </div>
   );

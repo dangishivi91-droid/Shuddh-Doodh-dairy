@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useApi, useApiList } from "../api";
+import PartyTools from "../Components/PartyTools";
 
 const sections = [
   "Daily delivery",
@@ -123,6 +124,7 @@ export default function CustomerDetails() {
       <section className="cd-summary"><div><small>Outstanding balance</small><strong>{formatCurrency(Math.max(0, outstanding))}</strong></div><div><small>This month’s consumption</small><strong>{monthlyQuantity.toFixed(2)} units</strong></div><div><small>Last payment</small><strong>{latestPayment ? formatCurrency(Number(latestPayment.amount)) : "—"} <em>{latestPayment ? `· ${formatDate(latestPayment.date)}` : ""}</em></strong></div></section>
       <nav className="cd-tabs" aria-label="Customer information sections">{sections.map((section) => <button key={section} className={activeSection === section ? "active" : ""} onClick={() => setActiveSection(section)}>{section}</button>)}</nav>
       <section className="cd-content"><div className="cd-content-heading"><h3>{activeSection}</h3>{activeSection !== "Inactive customers" && <span>{activeSection === "Daily delivery" ? "Latest records" : "Customer records"}</span>}</div>{renderSection()}</section>
+      <PartyTools kind="customers" party={customer} onImported={reloadCustomers} />
       <footer className="cd-footer">Shuddh Dairy Farm · Customer records</footer>
       {notice && <div className="cd-toast" role="status">{notice}</div>}
     </div>

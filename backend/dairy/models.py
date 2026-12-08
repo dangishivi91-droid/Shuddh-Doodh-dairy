@@ -906,3 +906,15 @@ class ServiceRequest(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-id"]
+
+
+class PartyDocument(models.Model):
+    dairy = dairy_fk(null=False)
+    customer = models.ForeignKey(Customer, null=True, blank=True, on_delete=models.CASCADE, related_name="documents")
+    vendor = models.ForeignKey(Vendor, null=True, blank=True, on_delete=models.CASCADE, related_name="documents")
+    title = models.CharField(max_length=100)
+    file = models.FileField(upload_to="documents/")
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)

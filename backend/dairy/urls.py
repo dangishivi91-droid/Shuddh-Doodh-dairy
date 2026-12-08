@@ -36,6 +36,7 @@ from .finance_views import (
     report,
     report_list,
 )
+from .importing import PartyDocumentViewSet, import_csv
 from .portal import (
     PriceRuleViewSet,
     ServiceRequestViewSet,
@@ -75,6 +76,7 @@ router.register("production-batches", ProductionBatchViewSet)
 router.register("stock-counts", StockCountViewSet)
 router.register("expense-categories", ExpenseCategoryViewSet)
 router.register("expenses", ExpenseViewSet)
+router.register("documents", PartyDocumentViewSet)
 router.register("price-rules", PriceRuleViewSet)
 router.register("service-requests", ServiceRequestViewSet)
 
@@ -86,6 +88,7 @@ urlpatterns = [
     path("auth/profile/", user_profile, name="auth-profile"),
     path("auth/change-password/", change_password, name="auth-change-password"),
     path("auth/staff/", staff_accounts, name="auth-staff"),
+    path("imports/<slug:kind>/", import_csv, name="import-csv"),
     path("me/", my_account, name="my-account"),
     path("me/requests/", my_requests, name="my-requests"),
     path("me/supply/", my_supply, name="my-supply"),
