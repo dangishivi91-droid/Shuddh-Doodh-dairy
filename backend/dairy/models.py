@@ -1,10 +1,35 @@
+from decimal import Decimal
+
+from django.conf import settings
 from django.db import models
 
 
 class Customer(models.Model):
+    class CustomerType(models.TextChoices):
+        HOUSEHOLD = "household", "Household"
+        SHOP = "shop", "Shop"
+        HOTEL = "hotel", "Hotel"
+        RESTAURANT = "restaurant", "Restaurant"
+        OFFICE = "office", "Office"
+        INSTITUTION = "institution", "Institution"
+        WHOLESALE = "wholesale", "Wholesale"
+        OTHER = "other", "Other"
+
     name = models.CharField(max_length=100)
     phone = models.CharField(max_length=20, blank=True)
+    whatsapp = models.CharField(max_length=20, blank=True)
+    email = models.EmailField(blank=True)
     address = models.TextField(blank=True)
+    area = models.CharField(max_length=100, blank=True)
+    route = models.CharField(max_length=100, blank=True)
+    customer_type = models.CharField(
+        max_length=20, choices=CustomerType.choices, default=CustomerType.HOUSEHOLD
+    )
+    delivery_instructions = models.CharField(max_length=255, blank=True)
+    opening_balance = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0,
+        help_text="Amount the customer already owed when added (negative = advance).",
+    )
     joined_on = models.DateField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
 
@@ -71,22 +96,64 @@ class Product(models.Model):
 
 class Delivery(models.Model):
     class Status(models.TextChoices):
+        PENDING = "Pending", "Pending"
         DELIVERED = "Delivered", "Delivered"
-        EXTRA = "Extra", "Extra"
+        EXTRA = "Extra", "Extra delivery"
+        NOT_DELIVERED = "Not delivered", "Not delivered"
+        ABSENT = "Customer absent", "Customer absent"
         SKIPPED = "Skipped", "Skipped"
+        RETURNED = "Returned", "Returned"
         CANCELLED = "Cancelled", "Cancelled"
+
+    # Only these statuses are billed; everything else is never charged.
+    BILLABLE = (Status.DELIVERED, Status.EXTRA)
 
     customer = models.ForeignKey(
         Customer, on_delete=models.PROTECT, related_name="deliveries"
     )
     product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    subscription = models.ForeignKey(
+        "Subscription", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="deliveries",
+    )
     date = models.DateField()
-    quantity = models.DecimalField(max_digits=10, decimal_places=2)
+    planned_quantity = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    quantity = models.DecimalField(
+        max_digits=10, decimal_places=2, help_text="Actually delivered quantity."
+    )
+    returned_quantity = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    rate = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="Rate used for this delivery; kept even if product price changes later.",
+    )
     area = models.CharField(max_length=100, blank=True)
     route = models.CharField(max_length=100, blank=True)
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.DELIVERED
     )
+    reason = models.CharField(max_length=255, blank=True)
+    delivered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    updated_at = models.DateTimeField(auto_now=True, null=True)
+    invoice = models.ForeignKey(
+        "Invoice", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="deliveries",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["subscription", "date"], name="one_delivery_per_subscription_day"
+            ),
+        ]
+
+    @property
+    def billable_amount(self):
+        if self.status not in self.BILLABLE:
+            return Decimal("0")
+        return (self.quantity or Decimal("0")) * (self.rate or Decimal("0"))
 
     def __str__(self):
         return f"{self.customer.name} - {self.date}"
@@ -205,3 +272,154 @@ class UserProfile(models.Model):
 
     def __str__(self):
         return f"{self.phone} ({self.role})"
+
+
+
+class Subscription(models.Model):
+    class Schedule(models.TextChoices):
+        DAILY = "daily", "Every day"
+        MON_SAT = "mon_sat", "Monday to Saturday"
+        WEEKDAYS = "weekdays", "Selected weekdays"
+        ALTERNATE = "alternate", "Alternate days"
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        PAUSED = "paused", "Paused"
+        CANCELLED = "cancelled", "Cancelled"
+
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="subscriptions")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    quantity = models.DecimalField(max_digits=10, decimal_places=2)
+    rate = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="Customer-specific rate. Empty = product selling price.",
+    )
+    schedule = models.CharField(max_length=20, choices=Schedule.choices, default=Schedule.DAILY)
+    # 0 = Monday ... 6 = Sunday, used when schedule is "weekdays".
+    weekdays = models.JSONField(default=list, blank=True)
+    start_date = models.DateField()
+    end_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.customer.name} - {self.product.name} {self.quantity}"
+
+
+class SubscriptionPause(models.Model):
+    subscription = models.ForeignKey(Subscription, on_delete=models.CASCADE, related_name="pauses")
+    from_date = models.DateField()
+    to_date = models.DateField()
+    reason = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class Invoice(models.Model):
+    class Status(models.TextChoices):
+        POSTED = "posted", "Posted"
+        VOID = "void", "Void"
+
+    number = models.CharField(max_length=30, unique=True)
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="invoices")
+    period_start = models.DateField()
+    period_end = models.DateField()
+    invoice_date = models.DateField()
+    due_date = models.DateField()
+    previous_balance = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    net_payable = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.POSTED)
+    void_reason = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.number
+
+
+class InvoiceItem(models.Model):
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    description = models.CharField(max_length=150, blank=True)
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    rate = models.DecimalField(max_digits=10, decimal_places=2)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+
+
+class Payment(models.Model):
+    class Method(models.TextChoices):
+        CASH = "cash", "Cash"
+        UPI = "upi", "UPI"
+        BANK = "bank", "Bank transfer"
+        CHEQUE = "cheque", "Cheque"
+        ONLINE = "online", "Online gateway"
+
+    class Status(models.TextChoices):
+        POSTED = "posted", "Posted"
+        REVERSED = "reversed", "Reversed"
+
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="payments")
+    date = models.DateField()
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    method = models.CharField(max_length=10, choices=Method.choices, default=Method.CASH)
+    reference = models.CharField(
+        max_length=100, null=True, blank=True, unique=True,
+        help_text="UPI/bank/cheque reference; must be unique to stop double posting.",
+    )
+    idempotency_key = models.CharField(max_length=100, null=True, blank=True, unique=True)
+    note = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.POSTED)
+    reverse_reason = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class PaymentAllocation(models.Model):
+    payment = models.ForeignKey(Payment, on_delete=models.CASCADE, related_name="allocations")
+    invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="allocations")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+
+
+class LedgerEntry(models.Model):
+    """Customer ledger. Debit = customer owes more, credit = customer paid/was credited.
+
+    Rows are never edited or deleted; corrections are new reversing rows.
+    """
+
+    class EntryType(models.TextChoices):
+        INVOICE = "invoice", "Invoice"
+        INVOICE_VOID = "invoice_void", "Invoice void"
+        PAYMENT = "payment", "Payment"
+        PAYMENT_REVERSAL = "payment_reversal", "Payment reversal"
+        ADJUSTMENT = "adjustment", "Adjustment"
+
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="ledger")
+    date = models.DateField()
+    entry_type = models.CharField(max_length=20, choices=EntryType.choices)
+    debit = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    credit = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    invoice = models.ForeignKey(Invoice, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    payment = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    note = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["date", "id"]
+
+
+class AuditLog(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    action = models.CharField(max_length=60)
+    object_type = models.CharField(max_length=60)
+    object_id = models.CharField(max_length=40)
+    details = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]

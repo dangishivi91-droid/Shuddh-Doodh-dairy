@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useApi, useApiList } from "../api";
 import "./Sales.css";
 
-const statuses = ["Delivered", "Extra", "Skipped", "Cancelled"];
+const statuses = ["Delivered", "Extra", "Pending", "Not delivered", "Customer absent", "Skipped", "Returned", "Cancelled"];
 const areas = ["North", "South", "Central", "East"];
 const routes = ["Route 1", "Route 2", "Route 3", "Route 4"];
 
@@ -40,6 +40,8 @@ function isSale(status) {
 
 function getRevenue(delivery, products) {
   if (!isSale(delivery.status)) return 0;
+  // Use the rate saved on the delivery so later price changes don't rewrite history.
+  if (delivery.rate !== null && delivery.rate !== undefined) return Number(delivery.rate) * Number(delivery.quantity);
   const product = products.find((item) => item.id === delivery.product);
   return product ? product.price * Number(delivery.quantity) : 0;
 }

@@ -11,7 +11,12 @@ from .views import (
     TaskViewSet,
     TeamMemberViewSet,
     VendorViewSet,
+    AuditLogViewSet,
+    InvoiceViewSet,
+    PaymentViewSet,
+    SubscriptionViewSet,
     api_home,
+    outstanding_ageing,
 )
 from .auth_views import (
     change_password,
@@ -32,6 +37,10 @@ router.register("stock-movements", StockMovementViewSet)
 router.register("transactions", FinanceTransactionViewSet)
 router.register("team-members", TeamMemberViewSet)
 router.register("tasks", TaskViewSet)
+router.register("subscriptions", SubscriptionViewSet)
+router.register("invoices", InvoiceViewSet)
+router.register("payments", PaymentViewSet)
+router.register("audit-logs", AuditLogViewSet)
 
 urlpatterns = [
     path("", api_home, name="api-home"),
@@ -42,5 +51,6 @@ urlpatterns = [
     path("auth/change-password/", change_password, name="auth-change-password"),
     path("auth/staff/", staff_accounts, name="auth-staff"),
     path("me/", my_account, name="my-account"),
+    path("reports/ageing/", outstanding_ageing, name="report-ageing"),
     path("", include(router.urls)),
 ]

@@ -7,6 +7,8 @@ const navigation = [
   { label: "Overview", path: "/home", icon: "◫" },
   { label: "Customers", path: "/customer", icon: "♙" },
   { label: "Vendors", path: "/vendor", icon: "♧" },
+  { label: "Delivery sheet", path: "/delivery", icon: "⇢" },
+  { label: "Billing", path: "/billing", icon: "▦" },
   { label: "Sales", path: "/sales", icon: "↗" },
   { label: "Finance", path: "/finance", icon: "₹" },
   { label: "Collection", path: "/collection", icon: "◉" },

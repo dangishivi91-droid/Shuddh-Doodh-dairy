@@ -13,7 +13,9 @@ export function useApi() {
       headers.set("Authorization", `Token ${token}`);
     }
 
-    const response = await fetch(`${API_BASE_URL}/api/${resource.replace(/^\/+|\/+$/g, "")}/`, {
+    const [path, query] = resource.split("?");
+    const url = `${API_BASE_URL}/api/${path.replace(/^\/+|\/+$/g, "")}/${query ? `?${query}` : ""}`;
+    const response = await fetch(url, {
       ...options,
       headers,
     });

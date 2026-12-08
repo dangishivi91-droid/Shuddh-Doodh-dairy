@@ -135,6 +135,26 @@ for t in tasks_data:
 print(f"Tasks: {Task.objects.count()}")
 
 
+# Subscriptions: give the first customers a regular daily milk plan.
+from dairy.models import Subscription
+
+milk = Product.objects.filter(name__icontains="milk").order_by("id").first()
+if milk:
+    routes = ["Route 1", "Route 1", "Route 2", "Route 2", "Route 3"]
+    for index, customer in enumerate(Customer.objects.order_by("id")[:5]):
+        if not customer.route:
+            customer.route = routes[index]
+            customer.save(update_fields=["route"])
+        Subscription.objects.get_or_create(
+            customer=customer, product=milk,
+            defaults={
+                "quantity": [1, 2, 1.5, 1, 3][index],
+                "schedule": ["daily", "daily", "mon_sat", "alternate", "daily"][index],
+                "start_date": date.today() - timedelta(days=30),
+            },
+        )
+print(f"Subscriptions: {Subscription.objects.count()}")
+
 # Demo logins for LOCAL DEVELOPMENT ONLY. Never run this seed on production.
 # Phone numbers: owner 9000000001, accountant 9000000002, collection operator
 # 9000000003, delivery staff 9000000004, customer (Ramesh Patel) 9876543210.

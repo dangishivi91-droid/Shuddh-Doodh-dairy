@@ -138,6 +138,10 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = 'backend.urls'
 CORS_ALLOW_CREDENTIALS = True
+# Payments send an Idempotency-Key header so a double click never posts twice.
+from corsheaders.defaults import default_headers  # noqa: E402
+
+CORS_ALLOW_HEADERS = (*default_headers, "idempotency-key")
 
 TEMPLATES = [
     {

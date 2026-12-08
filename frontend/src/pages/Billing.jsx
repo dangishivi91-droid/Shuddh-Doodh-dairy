@@ -1,0 +1,400 @@
+import { useCallback, useEffect, useState } from "react";
+import { useApi, useApiList } from "../api";
+import { useAuth } from "../context/AuthContext";
+import "./Ops.css";
+
+const TABS = [
+  { id: "subscriptions", label: "Subscriptions" },
+  { id: "bills", label: "Monthly bills" },
+  { id: "payments", label: "Payments" },
+  { id: "ledger", label: "Customer ledger" },
+  { id: "ageing", label: "Outstanding" },
+];
+
+const SCHEDULES = [
+  ["daily", "Every day"],
+  ["mon_sat", "Monday to Saturday"],
+  ["weekdays", "Selected weekdays"],
+  ["alternate", "Alternate days"],
+];
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const METHODS = [["cash", "Cash"], ["upi", "UPI"], ["bank", "Bank transfer"], ["cheque", "Cheque"], ["online", "Online"]];
+
+const rupees = (v) => `₹${Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function iso(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function lastMonth() {
+  const now = new Date();
+  return [iso(new Date(now.getFullYear(), now.getMonth() - 1, 1)), iso(new Date(now.getFullYear(), now.getMonth(), 0))];
+}
+
+function useNotice() {
+  const [notice, setNotice] = useState({ text: "", error: false });
+  const show = useCallback((text, error = false) => setNotice({ text, error }), []);
+  const view = notice.text ? <p className={`ops-notice${notice.error ? " error" : ""}`} role="status">{notice.text}</p> : null;
+  return [show, view];
+}
+
+function Subscriptions({ customers, products, canEdit }) {
+  const { request } = useApi();
+  const { data: subs, reload } = useApiList("subscriptions");
+  const [show, notice] = useNotice();
+  const blank = { customer: "", product: "", quantity: "1", rate: "", schedule: "daily", weekdays: [], start_date: iso(new Date()), end_date: "" };
+  const [form, setForm] = useState(blank);
+
+  const save = async (event) => {
+    event.preventDefault();
+    try {
+      await request("subscriptions", {
+        method: "POST",
+        body: JSON.stringify({ ...form, rate: form.rate || null, end_date: form.end_date || null }),
+      });
+      setForm(blank);
+      show("Subscription added.");
+      reload();
+    } catch (error) { show(error.message, true); }
+  };
+
+  const act = async (sub, verb) => {
+    let body = {};
+    if (verb === "pause") {
+      const from = window.prompt("Pause from (YYYY-MM-DD)", iso(new Date()));
+      if (!from) return;
+      const to = window.prompt("Pause until (YYYY-MM-DD)", from);
+      if (!to) return;
+      body = { from_date: from, to_date: to, reason: window.prompt("Reason (optional)") || "" };
+    }
+    if (verb === "cancel" && !window.confirm(`Cancel ${sub.customer_name}'s ${sub.product_name} subscription permanently?`)) return;
+    try {
+      await request(`subscriptions/${sub.id}/${verb}`, { method: "POST", body: JSON.stringify(body) });
+      show(`Subscription ${verb === "pause" ? "paused" : verb === "resume" ? "resumed" : "cancelled"}.`);
+      reload();
+    } catch (error) { show(error.message, true); }
+  };
+
+  const today = iso(new Date());
+  return (
+    <>
+      {notice}
+      {canEdit && (
+        <section className="ops-panel">
+          <h2>New subscription</h2>
+          <form className="ops-form" onSubmit={save}>
+            <label>Customer<select required value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })}>
+              <option value="">Choose…</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select></label>
+            <label>Product<select required value={form.product} onChange={(e) => setForm({ ...form, product: e.target.value })}>
+              <option value="">Choose…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name} ({rupees(p.sale_rate)}/{p.unit})</option>)}
+            </select></label>
+            <label>Quantity per day<input required type="number" min="0.25" step="0.25" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></label>
+            <label>Special rate (optional)<input type="number" min="0" step="0.01" value={form.rate} placeholder="Product price" onChange={(e) => setForm({ ...form, rate: e.target.value })} /></label>
+            <label>Schedule<select value={form.schedule} onChange={(e) => setForm({ ...form, schedule: e.target.value })}>
+              {SCHEDULES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select></label>
+            <label>Start date<input required type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} /></label>
+            <label>End date (optional)<input type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} /></label>
+            {form.schedule === "weekdays" && (
+              <fieldset style={{ border: 0, padding: 0, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <legend style={{ fontSize: 12, color: "#6e7c70", fontWeight: 600 }}>Days</legend>
+                {WEEKDAYS.map((d, i) => (
+                  <label key={d} style={{ flexDirection: "row", alignItems: "center" }}>
+                    <input type="checkbox" checked={form.weekdays.includes(i)}
+                      onChange={(e) => setForm({ ...form, weekdays: e.target.checked ? [...form.weekdays, i] : form.weekdays.filter((x) => x !== i) })} />{d}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <button className="ops-btn primary" type="submit">Add subscription</button>
+          </form>
+        </section>
+      )}
+      <section className="ops-panel">
+        <h2>All subscriptions</h2>
+        {subs.length === 0 ? <p className="ops-empty">No subscriptions yet.</p> : (
+          <table className="ops-table">
+            <thead><tr><th>Customer</th><th>Product</th><th className="num">Qty</th><th className="num">Rate</th><th>Schedule</th><th>From</th><th>Status</th>{canEdit && <th>Actions</th>}</tr></thead>
+            <tbody>{subs.map((s) => {
+              const pausedNow = s.pauses.some((p) => p.from_date <= today && p.to_date >= today);
+              const status = s.status === "active" && pausedNow ? "paused" : s.status;
+              return (
+                <tr key={s.id}>
+                  <td>{s.customer_name}</td><td>{s.product_name}</td><td className="num">{s.quantity}</td>
+                  <td className="num">{rupees(s.effective_rate)}</td>
+                  <td>{SCHEDULES.find(([v]) => v === s.schedule)?.[1]}{s.schedule === "weekdays" ? ` (${s.weekdays.map((d) => WEEKDAYS[d]).join(", ")})` : ""}</td>
+                  <td>{s.start_date}{s.end_date ? ` → ${s.end_date}` : ""}</td>
+                  <td><span className={`ops-pill ${status === "active" ? "good" : status === "paused" ? "warn" : "bad"}`}>{status}</span></td>
+                  {canEdit && <td><div className="ops-actions">
+                    {s.status !== "cancelled" && <button className="ops-btn" type="button" onClick={() => act(s, "pause")}>Pause</button>}
+                    {s.status !== "cancelled" && (pausedNow || s.status === "paused") && <button className="ops-btn" type="button" onClick={() => act(s, "resume")}>Resume</button>}
+                    {s.status !== "cancelled" && <button className="ops-btn danger" type="button" onClick={() => act(s, "cancel")}>Cancel</button>}
+                  </div></td>}
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        )}
+      </section>
+    </>
+  );
+}
+
+function InvoicePrint({ invoice, onClose }) {
+  return (
+    <section className="ops-panel">
+      <div className="ops-actions no-print" style={{ justifyContent: "flex-end" }}>
+        <button className="ops-btn" type="button" onClick={() => window.print()}>Print / Save PDF</button>
+        <button className="ops-btn" type="button" onClick={onClose}>Close</button>
+      </div>
+      <h2>Shuddh Doodh Dairy · Bill {invoice.number}</h2>
+      <p>{invoice.customer_name} · Period {invoice.period_start} to {invoice.period_end} · Bill date {invoice.invoice_date} · Due {invoice.due_date}</p>
+      <table className="ops-table">
+        <thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">Amount</th></tr></thead>
+        <tbody>{invoice.items.map((i) => <tr key={i.id}><td>{i.description}</td><td className="num">{i.quantity}</td><td className="num">{rupees(i.rate)}</td><td className="num">{rupees(i.amount)}</td></tr>)}</tbody>
+        <tfoot>
+          <tr><td colSpan={3}>This month&apos;s charges</td><td className="num">{rupees(invoice.subtotal)}</td></tr>
+          <tr><td colSpan={3}>Previous balance</td><td className="num">{rupees(invoice.previous_balance)}</td></tr>
+          <tr><td colSpan={3}>Net payable</td><td className="num">{rupees(invoice.net_payable)}</td></tr>
+        </tfoot>
+      </table>
+      {invoice.status === "void" && <p className="ops-notice error">VOID: {invoice.void_reason}</p>}
+    </section>
+  );
+}
+
+function Bills({ customers }) {
+  const { request } = useApi();
+  const { data: invoices, reload } = useApiList("invoices");
+  const [show, notice] = useNotice();
+  const [[start, end], setPeriod] = useState(lastMonth());
+  const [customer, setCustomer] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(null);
+
+  const generate = async () => {
+    setBusy(true);
+    try {
+      const result = await request("invoices/generate", {
+        method: "POST",
+        body: JSON.stringify({ period_start: start, period_end: end, customer: customer || undefined }),
+      });
+      show(`${result.created.length} bill(s) created.${result.errors.length ? ` ${result.errors.join(" ")}` : ""}`, result.created.length === 0);
+      reload();
+    } catch (error) { show(error.message, true); } finally { setBusy(false); }
+  };
+
+  const voidBill = async (invoice) => {
+    const reason = window.prompt(`Why are you voiding ${invoice.number}? (required)`);
+    if (!reason) return;
+    try {
+      await request(`invoices/${invoice.id}/void`, { method: "POST", body: JSON.stringify({ reason }) });
+      show(`${invoice.number} voided. Its deliveries can be billed again.`);
+      reload();
+    } catch (error) { show(error.message, true); }
+  };
+
+  return (
+    <>
+      {notice}
+      {open && <InvoicePrint invoice={open} onClose={() => setOpen(null)} />}
+      <section className="ops-panel">
+        <h2>Create bills</h2>
+        <div className="ops-toolbar">
+          <label>From<input type="date" value={start} onChange={(e) => setPeriod([e.target.value, end])} /></label>
+          <label>To<input type="date" value={end} onChange={(e) => setPeriod([start, e.target.value])} /></label>
+          <label>Customer<select value={customer} onChange={(e) => setCustomer(e.target.value)}>
+            <option value="">All customers</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select></label>
+          <button className="ops-btn primary" type="button" disabled={busy} onClick={generate}>Create bills</button>
+        </div>
+        <p className="ops-empty">Bills include only delivered and extra items that are not billed yet, at the rate saved on each delivery.</p>
+      </section>
+      <section className="ops-panel">
+        <h2>Bills</h2>
+        {invoices.length === 0 ? <p className="ops-empty">No bills yet.</p> : (
+          <table className="ops-table">
+            <thead><tr><th>Bill no.</th><th>Customer</th><th>Period</th><th className="num">Charges</th><th className="num">Paid</th><th className="num">Due</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>{invoices.map((i) => (
+              <tr key={i.id}>
+                <td>{i.number}</td><td>{i.customer_name}</td><td>{i.period_start} → {i.period_end}</td>
+                <td className="num">{rupees(i.subtotal)}</td><td className="num">{rupees(i.paid)}</td><td className="num">{rupees(i.due)}</td>
+                <td><span className={`ops-pill ${i.status === "void" ? "bad" : Number(i.due) > 0 ? "warn" : "good"}`}>{i.status === "void" ? "void" : Number(i.due) > 0 ? "unpaid" : "paid"}</span></td>
+                <td><div className="ops-actions">
+                  <button className="ops-btn" type="button" onClick={() => setOpen(i)}>View</button>
+                  {i.status !== "void" && <button className="ops-btn danger" type="button" onClick={() => voidBill(i)}>Void</button>}
+                </div></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </section>
+    </>
+  );
+}
+
+function Payments({ customers }) {
+  const { request } = useApi();
+  const { data: payments, reload } = useApiList("payments");
+  const [show, notice] = useNotice();
+  const blank = { customer: "", amount: "", method: "cash", date: iso(new Date()), reference: "", note: "" };
+  const [form, setForm] = useState(blank);
+  const [key, setKey] = useState(() => crypto.randomUUID());
+
+  const save = async (event) => {
+    event.preventDefault();
+    try {
+      await request("payments", {
+        method: "POST",
+        headers: { "Idempotency-Key": key },
+        body: JSON.stringify({ ...form, reference: form.reference || null }),
+      });
+      setForm(blank);
+      setKey(crypto.randomUUID());
+      show("Payment recorded and applied to the oldest unpaid bills.");
+      reload();
+    } catch (error) { show(error.message, true); }
+  };
+
+  const reverse = async (payment) => {
+    const reason = window.prompt("Why reverse this payment? (required, e.g. cheque bounced)");
+    if (!reason) return;
+    try {
+      await request(`payments/${payment.id}/reverse`, { method: "POST", body: JSON.stringify({ reason }) });
+      show("Payment reversed.");
+      reload();
+    } catch (error) { show(error.message, true); }
+  };
+
+  return (
+    <>
+      {notice}
+      <section className="ops-panel">
+        <h2>Record payment</h2>
+        <form className="ops-form" onSubmit={save}>
+          <label>Customer<select required value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })}>
+            <option value="">Choose…</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select></label>
+          <label>Amount (₹)<input required type="number" min="0.01" step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
+          <label>Method<select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
+            {METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select></label>
+          <label>Date<input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
+          <label>Reference no. (UPI/cheque)<input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></label>
+          <label>Note<input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
+          <button className="ops-btn primary" type="submit">Save payment</button>
+        </form>
+      </section>
+      <section className="ops-panel">
+        <h2>Payments</h2>
+        {payments.length === 0 ? <p className="ops-empty">No payments yet.</p> : (
+          <table className="ops-table">
+            <thead><tr><th>Date</th><th>Customer</th><th>Method</th><th>Reference</th><th className="num">Amount</th><th>Applied to</th><th>Status</th><th /></tr></thead>
+            <tbody>{payments.map((p) => (
+              <tr key={p.id}>
+                <td>{p.date}</td><td>{p.customer_name}</td><td>{METHODS.find(([v]) => v === p.method)?.[1]}</td><td>{p.reference || "—"}</td>
+                <td className="num">{rupees(p.amount)}</td>
+                <td>{p.allocated.length ? p.allocated.map((a) => `${a.invoice}: ${rupees(a.amount)}`).join(", ") : p.status === "posted" ? "Advance" : "—"}</td>
+                <td><span className={`ops-pill ${p.status === "reversed" ? "bad" : "good"}`}>{p.status}</span>{p.reverse_reason ? ` ${p.reverse_reason}` : ""}</td>
+                <td>{p.status === "posted" && <button className="ops-btn danger" type="button" onClick={() => reverse(p)}>Reverse</button>}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </section>
+    </>
+  );
+}
+
+function Ledger({ customers }) {
+  const { request } = useApi();
+  const [customer, setCustomer] = useState("");
+  const [data, setData] = useState(null);
+  const [show, notice] = useNotice();
+
+  useEffect(() => {
+    if (!customer) return;
+    request(`customers/${customer}/ledger`).then(setData).catch((error) => show(error.message, true));
+  }, [customer, request, show]);
+
+  return (
+    <section className="ops-panel">
+      {notice}
+      <div className="ops-toolbar">
+        <label>Customer<select value={customer} onChange={(e) => { setData(null); setCustomer(e.target.value); }}>
+          <option value="">Choose…</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select></label>
+        {data && <button className="ops-btn" type="button" onClick={() => window.print()}>Print statement</button>}
+      </div>
+      {data && (
+        <>
+          <section className="ops-cards">
+            <article><span>Outstanding</span><b>{rupees(data.balance)}</b></article>
+            <article><span>Unused advance</span><b>{rupees(data.advance)}</b></article>
+          </section>
+          <table className="ops-table">
+            <thead><tr><th>Date</th><th>Details</th><th className="num">Debit</th><th className="num">Credit</th><th className="num">Balance</th></tr></thead>
+            <tbody>{data.rows.map((r, i) => (
+              <tr key={r.id || `row-${i}`}><td>{r.date || "—"}</td><td>{r.description}</td>
+                <td className="num">{Number(r.debit) ? rupees(r.debit) : ""}</td><td className="num">{Number(r.credit) ? rupees(r.credit) : ""}</td>
+                <td className="num">{rupees(r.balance)}</td></tr>
+            ))}</tbody>
+          </table>
+        </>
+      )}
+      {!customer && <p className="ops-empty">Choose a customer to see every bill, payment and correction with the running balance.</p>}
+    </section>
+  );
+}
+
+function Ageing() {
+  const { data, loading, error } = useApiList("reports/ageing");
+  const total = (key) => data.reduce((s, r) => s + Number(r[key]), 0);
+  return (
+    <section className="ops-panel">
+      <h2>Outstanding by age of unpaid bills</h2>
+      {error && <p className="ops-notice error">{error}</p>}
+      {loading ? <p className="ops-empty">Loading…</p> : data.length === 0 ? <p className="ops-empty">Nobody owes anything. 🎉</p> : (
+        <table className="ops-table">
+          <thead><tr><th>Customer</th><th>Phone</th><th className="num">0–30 days</th><th className="num">31–60</th><th className="num">61–90</th><th className="num">90+</th><th className="num">Balance</th></tr></thead>
+          <tbody>{data.map((r) => (
+            <tr key={r.customer_id}><td>{r.customer}</td><td>{r.phone || "—"}</td>
+              <td className="num">{rupees(r["0_30"])}</td><td className="num">{rupees(r["31_60"])}</td><td className="num">{rupees(r["61_90"])}</td><td className="num">{rupees(r["90_plus"])}</td>
+              <td className="num">{rupees(r.balance)}</td></tr>
+          ))}</tbody>
+          <tfoot><tr><td colSpan={2}>Total</td>{["0_30", "31_60", "61_90", "90_plus", "balance"].map((k) => <td key={k} className="num">{rupees(total(k))}</td>)}</tr></tfoot>
+        </table>
+      )}
+    </section>
+  );
+}
+
+export default function Billing() {
+  const { role } = useAuth();
+  const [tab, setTab] = useState("bills");
+  const { data: customers } = useApiList("customers");
+  const { data: products } = useApiList("products");
+  const canEditSubscriptions = role === "owner" || role === "manager";
+
+  return (
+    <main className="ops-page">
+      <header className="ops-header">
+        <div>
+          <p className="ops-eyebrow">BILLING & PAYMENTS</p>
+          <h1>Billing</h1>
+          <p>Subscriptions, monthly bills from actual deliveries, payments and each customer&apos;s ledger.</p>
+        </div>
+      </header>
+      <nav className="ops-tabs" aria-label="Billing sections">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)} aria-pressed={tab === t.id}>{t.label}</button>
+        ))}
+      </nav>
+      {tab === "subscriptions" && <Subscriptions customers={customers} products={products} canEdit={canEditSubscriptions} />}
+      {tab === "bills" && <Bills customers={customers} />}
+      {tab === "payments" && <Payments customers={customers} />}
+      {tab === "ledger" && <Ledger customers={customers} />}
+      {tab === "ageing" && <Ageing />}
+    </main>
+  );
+}

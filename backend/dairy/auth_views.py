@@ -13,7 +13,10 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
-from .models import Customer, Delivery, FinanceTransaction, UserProfile
+from . import billing
+from .models import (
+    Customer, Delivery, FinanceTransaction, Invoice, Payment, Subscription, UserProfile,
+)
 from .permissions import IsOwnerOrManager, get_role
 
 STAFF_ROLE_CHOICES = {
@@ -191,24 +194,46 @@ def my_account(request):
         return Response({"error": "No customer account is linked to this login."}, status=404)
     customer = profile.customer
     deliveries = Delivery.objects.filter(customer=customer).select_related("product").order_by("-date")[:200]
-    transactions = FinanceTransaction.objects.filter(
+    invoices = Invoice.objects.filter(customer=customer, status=Invoice.Status.POSTED).order_by("-invoice_date")
+    payments = Payment.objects.filter(customer=customer, status=Payment.Status.POSTED).order_by("-date")
+    subscriptions = Subscription.objects.filter(customer=customer).exclude(
+        status=Subscription.Status.CANCELLED).select_related("product")
+    # Older records that were entered as plain finance transactions.
+    legacy = FinanceTransaction.objects.filter(
         party__iexact=customer.name,
         transaction_type__in=["Sale invoice", "Customer receipt"],
     ).order_by("-date")
-    billed = sum(t.amount for t in transactions if t.transaction_type == "Sale invoice")
-    paid = sum(t.amount for t in transactions if t.transaction_type == "Customer receipt")
     return Response({
         "customer": {"id": customer.id, "name": customer.name, "phone": customer.phone,
                      "address": customer.address},
-        "outstanding": str(billed - paid),
+        "outstanding": str(billing.customer_balance(customer)),
+        "advance": str(billing.unallocated_advance(customer)),
+        "subscriptions": [
+            {"id": s.id, "product": s.product.name, "quantity": str(s.quantity),
+             "schedule": s.get_schedule_display(), "status": s.status,
+             "rate": str(billing.effective_rate(s))}
+            for s in subscriptions
+        ],
         "deliveries": [
             {"id": d.id, "date": d.date, "product": d.product.name,
-             "quantity": str(d.quantity), "status": d.status}
+             "quantity": str(d.quantity), "status": d.status,
+             "rate": str(d.rate) if d.rate is not None else None}
             for d in deliveries
+        ],
+        "invoices": [
+            {"id": i.id, "number": i.number, "date": i.invoice_date,
+             "period": f"{i.period_start} to {i.period_end}", "amount": str(i.subtotal),
+             "net_payable": str(i.net_payable), "due": str(billing.money(i.subtotal - billing.invoice_paid(i))),
+             "due_date": i.due_date}
+            for i in invoices
+        ],
+        "payments": [
+            {"id": p.id, "date": p.date, "amount": str(p.amount), "method": p.get_method_display()}
+            for p in payments
         ],
         "transactions": [
             {"id": t.id, "date": t.date, "type": t.transaction_type,
              "amount": str(t.amount), "method": t.method}
-            for t in transactions
+            for t in legacy
         ],
     })

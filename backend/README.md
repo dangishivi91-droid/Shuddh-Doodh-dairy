@@ -45,3 +45,16 @@ python manage.py create_account --role owner --name "Owner Name" --phone 98XXXXX
 The owner or a manager can then add staff logins through `POST /api/auth/staff/`. Running `seed_data.py` also creates demo logins for local development; the numbers and password are listed at the bottom of that file.
 
 Login and sign-up are rate limited to 10 attempts per minute per IP (`DJANGO_AUTH_THROTTLE_RATE`).
+
+## Subscriptions, delivery and billing
+
+The daily flow is: **Subscription → Delivery sheet → Actual delivery → Monthly bill → Payment → Customer ledger**.
+
+- **Subscriptions** (`/api/subscriptions/`): product, quantity, optional customer rate, schedule (every day, Monday–Saturday, selected weekdays, alternate days), start/end date. Pause with a date range, resume or cancel.
+- **Delivery sheet** (`POST /api/deliveries/generate/ {date}`): creates one *Pending* delivery per due subscription; paused days are skipped and running it twice never duplicates. Delivery staff update the actual quantity and status (Delivered, Extra, Not delivered, Customer absent, Skipped, Returned, Cancelled). The rate is saved on each delivery, so later price changes never change old deliveries.
+- **Bills** (`POST /api/invoices/generate/ {period_start, period_end, customer?}`): only *Delivered* and *Extra* items that are not billed yet are charged. A billed delivery is locked. Bills are never deleted; `POST /api/invoices/{id}/void/ {reason}` voids a bill, writes a reversing ledger entry and frees its deliveries.
+- **Payments** (`/api/payments/`): cash, UPI, bank, cheque or online. Send an `Idempotency-Key` header (the app does) so a double click or repeated gateway callback posts once; a reference number can only be used once. Money is applied to the oldest unpaid bill first and any extra stays as an advance. `POST /api/payments/{id}/reverse/ {reason}` reverses a payment.
+- **Ledger** (`GET /api/customers/{id}/ledger/`): opening balance, every bill, payment and correction with a running balance. `GET /api/reports/ageing/` shows outstanding by 0–30/31–60/61–90/90+ days.
+- Every bill, void, payment, reversal and subscription change is written to `/api/audit-logs/` (owner/manager only).
+
+Older entries in **Finance → Sale invoice / Customer receipt** are kept as they are and are not part of the new ledger.
