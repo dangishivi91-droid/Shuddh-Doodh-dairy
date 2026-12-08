@@ -164,6 +164,10 @@ WSGI_APPLICATION = 'backend.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+# Uploaded bills and documents. Deliberately not served as public static files:
+# they are only downloadable through authorised API views.
+MEDIA_ROOT = BASE_DIR / 'private_media'
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',

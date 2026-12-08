@@ -7,6 +7,7 @@ const hi = {
   "Billing": "बिलिंग",
   "Sales": "बिक्री",
   "Finance": "वित्त",
+  "Expenses & closing": "खर्च और दिन-बंदी",
   "Collection": "दूध संग्रह",
   "Procurement": "दूध खरीद",
   "Inventory": "स्टॉक सूची",

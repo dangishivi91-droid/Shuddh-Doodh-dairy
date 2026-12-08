@@ -16,6 +16,7 @@ import DairySettings from './pages/DairySettings'
 import Platform from './pages/Platform'
 import Procurement from './pages/Procurement'
 import StockProduction from './pages/StockProduction'
+import Accounts from './pages/Accounts'
 import InstallPrompt from './Components/InstallPrompt'
 import './Components/InstallPrompt.css'
 import { LanguageProvider } from './i18n/LanguageContext'
@@ -92,6 +93,7 @@ export default function App() {
               <Route path="/settings" element={<DairySettings />} />
               <Route path="/procurement" element={<Procurement />} />
               <Route path="/stock" element={<StockProduction />} />
+              <Route path="/accounts" element={<Accounts />} />
 
               <Route
                 path="/manager"

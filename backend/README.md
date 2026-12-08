@@ -115,3 +115,15 @@ The **Stock & production** page (`/stock`) shows all of this.
   `frontend/src/i18n/hi.js`.
 - **CSV export**: billing, vendor and stock tables have an "Export CSV" button
   that downloads what is on screen (opens in Excel).
+
+## Expenses, profit view and daily closing
+
+- Expenses (`/api/expenses/`) have a category, payee and an optional bill
+  (PDF/JPG/PNG, 5 MB). Bills are stored in `private_media/` and only downloaded
+  through the API. Posted expenses are voided with a reason, never deleted.
+- Assumptions: one money account per kind (cash, UPI/online, bank/cheque);
+  sales are delivered quantity x delivery rate; purchase cost is net milk
+  payable. The margin is an estimate: stock and production cost are not valued.
+- `/api/daily-closing/` snapshots the day's stock and money. A counted amount
+  that differs needs a reason. Later changes are listed against the closing, and
+  closing again (owner/manager) adds a revision.

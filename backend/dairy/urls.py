@@ -26,6 +26,14 @@ from .views import (
     my_notifications,
     mark_notifications_read,
 )
+from .finance_views import (
+    ExpenseCategoryViewSet,
+    ExpenseViewSet,
+    accounts,
+    daily_closing,
+    dashboard_series,
+    finance_overview,
+)
 from .auth_views import (
     change_password,
     login_view,
@@ -56,6 +64,8 @@ router.register("rate-rules", RateRuleViewSet)
 router.register("vendor-payments", VendorPaymentViewSet)
 router.register("production-batches", ProductionBatchViewSet)
 router.register("stock-counts", StockCountViewSet)
+router.register("expense-categories", ExpenseCategoryViewSet)
+router.register("expenses", ExpenseViewSet)
 
 urlpatterns = [
     path("", api_home, name="api-home"),
@@ -71,6 +81,10 @@ urlpatterns = [
     path("dairy/", dairy_settings, name="dairy-settings"),
     path("dairies/public/", public_dairies, name="public-dairies"),
     path("reports/ageing/", outstanding_ageing, name="report-ageing"),
+    path("accounts/", accounts, name="accounts"),
+    path("daily-closing/", daily_closing, name="daily-closing"),
+    path("reports/finance/", finance_overview, name="report-finance"),
+    path("reports/series/", dashboard_series, name="report-series"),
     path("reports/stock-summary/", stock_summary, name="report-stock-summary"),
     path("reports/vendor-payables/", vendor_payables, name="report-vendor-payables"),
     path("", include(router.urls)),

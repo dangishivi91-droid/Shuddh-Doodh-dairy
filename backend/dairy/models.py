@@ -772,3 +772,77 @@ class Notification(models.Model):
     class Meta:
         ordering = ["-created_at", "-id"]
         indexes = [models.Index(fields=["user", "is_read"])]
+
+
+class Account(models.Model):
+    """Money account per kind. Customer receipts, vendor payments and expenses move it."""
+
+    class Kind(models.TextChoices):
+        CASH = "cash", "Cash"
+        UPI = "upi", "UPI / online"
+        BANK = "bank", "Bank / cheque"
+
+    dairy = dairy_fk(null=False)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    opening_balance = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["dairy", "kind"], name="account_kind_unique_per_dairy")]
+
+
+class ExpenseCategory(models.Model):
+    dairy = dairy_fk(null=False)
+    name = models.CharField(max_length=60)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["dairy", "name"], name="expense_category_unique_per_dairy")]
+        ordering = ["name"]
+
+
+class Expense(models.Model):
+    class Status(models.TextChoices):
+        POSTED = "posted", "Posted"
+        VOID = "void", "Void"
+
+    class Method(models.TextChoices):
+        CASH = "cash", "Cash"
+        UPI = "upi", "UPI"
+        BANK = "bank", "Bank transfer"
+        CHEQUE = "cheque", "Cheque"
+
+    dairy = dairy_fk(null=False)
+    date = models.DateField()
+    category = models.ForeignKey(ExpenseCategory, on_delete=models.PROTECT, related_name="expenses")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    method = models.CharField(max_length=10, choices=Method.choices, default=Method.CASH)
+    payee = models.CharField(max_length=100, blank=True)
+    notes = models.CharField(max_length=255, blank=True)
+    attachment = models.FileField(upload_to="expenses/", blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.POSTED)
+    void_reason = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class DailyClosing(models.Model):
+    """Snapshot of a day's stock and money. Closing again adds a new revision; nothing is overwritten."""
+
+    dairy = dairy_fk(null=False)
+    date = models.DateField()
+    revision = models.PositiveIntegerField(default=1)
+    snapshot = models.JSONField()
+    counted = models.JSONField(default=dict, blank=True)
+    notes = models.CharField(max_length=500, blank=True)
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["dairy", "date", "revision"], name="closing_revision_unique"),
+        ]
+        ordering = ["-date", "-revision"]

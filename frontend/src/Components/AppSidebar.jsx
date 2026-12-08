@@ -14,6 +14,7 @@ const navigation = [
   { label: "Billing", path: "/billing", icon: "▦" },
   { label: "Sales", path: "/sales", icon: "↗" },
   { label: "Finance", path: "/finance", icon: "₹" },
+  { label: "Expenses & closing", path: "/accounts", icon: "✓" },
   { label: "Collection", path: "/collection", icon: "◉" },
   { label: "Procurement", path: "/procurement", icon: "⚖" },
   { label: "Inventory", path: "/inventory", icon: "▤" },

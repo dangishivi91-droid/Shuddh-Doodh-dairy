@@ -5,7 +5,7 @@ import { getStoredToken } from "./context/AuthContext";
 export function useApi() {
   const request = useCallback(async (resource, options = {}) => {
     const headers = new Headers(options.headers);
-    if (options.body && !headers.has("Content-Type")) {
+    if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
     const token = getStoredToken();
@@ -38,7 +38,23 @@ export function useApi() {
     return response.status === 204 ? null : response.json();
   }, []);
 
-  return { request };
+  // Private files need the token, so fetch them and hand the browser a local copy.
+  const downloadFile = useCallback(async (resource, filename) => {
+    const response = await fetch(`${API_BASE_URL}/api/${resource.replace(/^\/+|\/+$/g, "")}/`, {
+      headers: { Authorization: `Token ${getStoredToken()}` },
+    });
+    if (!response.ok) throw new Error("Could not download the file.");
+    const blob = await response.blob();
+    const named = /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") || "")?.[1];
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = named || filename;
+    link.click();
+    URL.revokeObjectURL(url);
+  }, []);
+
+  return { request, downloadFile };
 }
 
 export function useApiList(resource) {
