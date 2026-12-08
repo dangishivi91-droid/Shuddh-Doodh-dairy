@@ -16,10 +16,10 @@ export default function DairySettings() {
   const save = async (event) => {
     event.preventDefault();
     try {
-      const { name, phone, email, address, logo_url, gst_number, timezone, default_language, invoice_prefix, payment_due_days } = form;
+      const { name, phone, email, address, logo_url, gst_number, timezone, default_language, invoice_prefix, payment_due_days, request_cutoff_hour } = form;
       setForm(await request("dairy", {
         method: "PATCH",
-        body: JSON.stringify({ name, phone, email, address, logo_url, gst_number, timezone, default_language, invoice_prefix, payment_due_days }),
+        body: JSON.stringify({ name, phone, email, address, logo_url, gst_number, timezone, default_language, invoice_prefix, payment_due_days, request_cutoff_hour }),
       }));
       setNotice({ text: "Settings saved.", error: false });
     } catch (error) {
@@ -62,6 +62,7 @@ export default function DairySettings() {
               </select></label>
               {field("invoice_prefix", "Bill number prefix", { pattern: "[A-Z0-9]{1,10}", title: "1-10 capital letters or digits" })}
               {field("payment_due_days", "Days to pay a bill", { type: "number", min: 0, max: 90 })}
+              {field("request_cutoff_hour", "Customer requests for tomorrow close at (hour, 0-23)", { type: "number", min: 0, max: 23 })}
               <button className="ops-btn primary" type="submit">Save settings</button>
             </form>
           </section>

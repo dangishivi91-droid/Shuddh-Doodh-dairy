@@ -40,6 +40,9 @@ class Dairy(models.Model):
     def __str__(self):
         return self.name
 
+    request_cutoff_hour = models.PositiveSmallIntegerField(
+        default=20, help_text="Customers may ask for tomorrow only before this hour today.")
+
     @property
     def is_usable(self):
         """False when suspended, or when the SaaS plan ended more than grace_days ago."""
@@ -60,6 +63,8 @@ def dairy_fk(related_name="+", null=False):
 
 class Customer(models.Model):
     dairy = dairy_fk(null=False)
+    route_sequence = models.PositiveIntegerField(default=0, help_text="Stop order on the route.")
+
     class CustomerType(models.TextChoices):
         HOUSEHOLD = "household", "Household"
         SHOP = "shop", "Shop"
@@ -846,3 +851,58 @@ class DailyClosing(models.Model):
             models.UniqueConstraint(fields=["dairy", "date", "revision"], name="closing_revision_unique"),
         ]
         ordering = ["-date", "-revision"]
+
+
+class PriceRule(models.Model):
+    """Special selling price for a customer, route or area, valid between dates."""
+
+    dairy = dairy_fk(null=False)
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="price_rules")
+    customer = models.ForeignKey(Customer, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    route = models.CharField(max_length=100, blank=True)
+    area = models.CharField(max_length=100, blank=True)
+    min_quantity = models.DecimalField(max_digits=10, decimal_places=2, default=0, help_text="Bulk price from this quantity.")
+    rate = models.DecimalField(max_digits=10, decimal_places=2)
+    effective_from = models.DateField()
+    effective_to = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["product_id", "-effective_from", "-id"]
+
+
+class ServiceRequest(models.Model):
+    """Something a customer asks for. Nothing changes until staff approve it."""
+
+    class Kind(models.TextChoices):
+        PAUSE = "pause", "Pause delivery"
+        QUANTITY = "quantity", "Change daily quantity"
+        EXTRA = "extra", "Extra product"
+        ADDRESS = "address", "Change address"
+        COMPLAINT = "complaint", "Complaint"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    dairy = dairy_fk(null=False)
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="requests")
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    subscription = models.ForeignKey(Subscription, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    product = models.ForeignKey(Product, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    from_date = models.DateField(null=True, blank=True)
+    to_date = models.DateField(null=True, blank=True)
+    message = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    response = models.CharField(max_length=255, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]

@@ -127,3 +127,18 @@ The **Stock & production** page (`/stock`) shows all of this.
 - `/api/daily-closing/` snapshots the day's stock and money. A counted amount
   that differs needs a reason. Later changes are listed against the closing, and
   closing again (owner/manager) adds a revision.
+
+## Customer and vendor self-service, special prices, offline delivery
+
+- Customers ask for pause, quantity change, extra product, address change or
+  raise a complaint (`/api/me/requests/`). Staff approve or reject on the
+  Customer requests page; nothing changes before approval. Requests for tomorrow
+  close at the dairy's cut-off hour.
+- Vendors get a login from Procurement, Vendor statement, and see only their own
+  milk, quality, statement and payments (`/api/me/supply/`).
+- Special prices (`/api/price-rules/`) by customer, route, area and minimum
+  quantity with start/end dates. Order: subscription rate, customer, route,
+  area, product price.
+- Delivery sheet: stop order per customer, and changes made without network are
+  queued on the device. A queued change is refused if someone else changed that
+  delivery meanwhile.

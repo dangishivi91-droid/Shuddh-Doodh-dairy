@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApi } from "../api";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../i18n/LanguageContext";
+import { enqueue, isNetworkError, readQueue, writeQueue } from "../utils/offlineQueue";
 import "./Ops.css";
 
 const DELIVERY_STATUSES = [
@@ -28,7 +29,10 @@ function pillClass(status) {
 
 export default function DeliverySheet() {
   const { request } = useApi();
-  const { role } = useAuth();
+  const { role, user } = useAuth();
+  const owner = user?.id;
+  const canOrder = role === "owner" || role === "manager";
+  const [waiting, setWaiting] = useState(() => readQueue().filter((i) => i.owner === user?.id).length);
   const { t } = useLanguage();
   const [day, setDay] = useState(today());
   const [route, setRoute] = useState("");
@@ -82,6 +86,46 @@ export default function DeliverySheet() {
       const saved = await request(`deliveries/${row.id}`, { method: "PATCH", body: JSON.stringify(changes) });
       setRows((current) => current.map((r) => (r.id === row.id ? saved : r)));
     } catch (error) {
+      if (!isNetworkError(error)) {
+        setNotice({ text: error.message, error: true });
+        return;
+      }
+      enqueue(owner, row.id, changes, row.updated_at);
+      setRows((current) => current.map((r) => (r.id === row.id ? { ...r, ...changes } : r)));
+      setWaiting(readQueue().filter((i) => i.owner === owner).length);
+      setNotice({ text: "No network. The change is saved on this phone and will be sent later.", error: false });
+    }
+  };
+
+  // Send changes made offline; anything the server refuses is reported, not retried for ever.
+  const sync = useCallback(async () => {
+    const mine = readQueue().filter((i) => i.owner === owner);
+    if (!mine.length) return;
+    const problems = [];
+    for (const item of mine) {
+      try {
+        await request(`deliveries/${item.id}`, { method: "PATCH", body: JSON.stringify({ ...item.changes, base_updated_at: item.base }) });
+      } catch (error) {
+        if (isNetworkError(error)) break;
+        problems.push(error.message);
+      }
+      writeQueue(readQueue().filter((i) => !(i.owner === owner && i.id === item.id)));
+    }
+    setWaiting(readQueue().filter((i) => i.owner === owner).length);
+    if (problems.length) setNotice({ text: `Some offline changes were not saved. ${problems.join(" ")}`, error: true });
+    await load();
+  }, [owner, request, load]);
+
+  useEffect(() => {
+    window.addEventListener("online", sync);
+    return () => window.removeEventListener("online", sync);
+  }, [sync]);
+
+  const setStop = async (row, value) => {
+    try {
+      await request(`customers/${row.customer}`, { method: "PATCH", body: JSON.stringify({ route_sequence: value || 0 }) });
+      await load();
+    } catch (error) {
       setNotice({ text: error.message, error: true });
     }
   };
@@ -120,6 +164,12 @@ export default function DeliverySheet() {
 
       {notice.text && <p className={`ops-notice${notice.error ? " error" : ""}`} role="status">{notice.text}</p>}
 
+      {waiting > 0 && (
+        <p className="ops-notice" role="status">
+          {waiting} change(s) waiting to be sent. <button className="ops-btn" type="button" onClick={sync}>Send now</button>
+        </p>
+      )}
+
       <section className="ops-cards">
         <article><span>{t("Total stops")}</span><b>{visible.length}</b></article>
         <article><span>{t("Pending")}</span><b>{pending.length}</b></article>
@@ -150,7 +200,15 @@ export default function DeliverySheet() {
                 const locked = Boolean(row.invoice);
                 return (
                   <tr key={row.id}>
-                    <td>{row.customer_name}</td>
+                    <td>
+                      {canOrder && (
+                        <input className="ops-qty no-print" style={{ width: 56 }} type="number" min="0" defaultValue={row.route_sequence} title="Stop order on route"
+                          aria-label={`Stop order for ${row.customer_name}`}
+                          onBlur={(e) => { if (Number(e.target.value) !== row.route_sequence) setStop(row, e.target.value); }} />
+                      )}{" "}
+                      <b>{row.customer_name}</b>
+                      <small className="ops-sub">{[row.customer_phone, row.customer_address, row.delivery_instructions].filter(Boolean).join(" · ")}</small>
+                    </td>
                     <td>{row.route || "—"}</td>
                     <td>{row.product_name}</td>
                     <td className="num">{row.planned_quantity}</td>

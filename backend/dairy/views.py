@@ -81,6 +81,10 @@ class DeliverySerializer(TenantModelSerializer):
     customer_name = serializers.CharField(source="customer.name", read_only=True)
     product_name = serializers.CharField(source="product.name", read_only=True)
     invoice_number = serializers.CharField(source="invoice.number", read_only=True, default=None)
+    customer_phone = serializers.CharField(source="customer.phone", read_only=True)
+    customer_address = serializers.CharField(source="customer.address", read_only=True)
+    delivery_instructions = serializers.CharField(source="customer.delivery_instructions", read_only=True)
+    route_sequence = serializers.IntegerField(source="customer.route_sequence", read_only=True)
 
     class Meta:
         model = Delivery
@@ -97,7 +101,9 @@ class DeliverySerializer(TenantModelSerializer):
 
     def create(self, validated_data):
         if validated_data.get("rate") is None:
-            validated_data["rate"] = validated_data["product"].sale_rate
+            validated_data["rate"] = billing.price_for(
+                validated_data["product"], validated_data["customer"], validated_data.get("date"),
+                validated_data.get("quantity"))
         validated_data.setdefault("planned_quantity", validated_data.get("quantity") or 0)
         return super().create(validated_data)
 
@@ -291,7 +297,7 @@ class DeliveryViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     permission_classes = [RolePermission]
     read_roles = {"accountant", "delivery"}
     write_roles = {"delivery"}
-    queryset = Delivery.objects.select_related("customer", "product", "invoice").all().order_by("-date", "route", "customer__name")
+    queryset = Delivery.objects.select_related("customer", "product", "invoice").all().order_by("-date", "route", "customer__route_sequence", "customer__name")
     serializer_class = DeliverySerializer
 
     def get_queryset(self):
@@ -315,6 +321,16 @@ class DeliveryViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
         with transaction.atomic():
             delivery = serializer.save(dairy=request_dairy(self.request))
             inventory.sync_delivery_stock(delivery, self.request.user)
+
+    def update(self, request, *args, **kwargs):
+        # An offline edit says which version it was made on; refuse to overwrite a newer one.
+        base = request.data.get("base_updated_at")
+        if base:
+            current = self.get_serializer(self.get_object()).data["updated_at"]
+            if current != base:
+                return Response(
+                    {"error": "This delivery was changed by someone else. Check it and update again."}, status=409)
+        return super().update(request, *args, **kwargs)
 
     def perform_update(self, serializer):
         with transaction.atomic():

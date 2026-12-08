@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import IntegrityError, transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 
 from .models import (
     AuditLog,
@@ -20,6 +20,7 @@ from .models import (
     LedgerEntry,
     Payment,
     PaymentAllocation,
+    PriceRule,
     Subscription,
 )
 
@@ -75,8 +76,35 @@ def is_paused(subscription, day):
     return subscription.pauses.filter(from_date__lte=day, to_date__gte=day).exists()
 
 
-def effective_rate(subscription):
-    return subscription.rate if subscription.rate is not None else subscription.product.sale_rate
+def price_for(product, customer, day=None, quantity=None):
+    """Selling rate on a day: customer rule, then route, then area, then the product price.
+
+    Within the same level a bigger minimum quantity, then a newer start date, wins.
+    """
+    day = day or date.today()
+    rules = PriceRule.objects.filter(product=product, is_active=True, effective_from__lte=day).filter(
+        Q(effective_to__isnull=True) | Q(effective_to__gte=day))
+    best = None
+    for rule in rules:
+        if rule.customer_id and rule.customer_id != customer.id:
+            continue
+        if rule.route and rule.route.lower() != (customer.route or "").lower():
+            continue
+        if rule.area and rule.area.lower() != (customer.area or "").lower():
+            continue
+        if rule.min_quantity and (quantity is None or quantity < rule.min_quantity):
+            continue
+        score = (bool(rule.customer_id), bool(rule.route), bool(rule.area), rule.min_quantity,
+                 rule.effective_from, rule.id)
+        if best is None or score > best[0]:
+            best = (score, rule.rate)
+    return best[1] if best else product.sale_rate
+
+
+def effective_rate(subscription, day=None):
+    if subscription.rate is not None:
+        return subscription.rate
+    return price_for(subscription.product, subscription.customer, day, subscription.quantity)
 
 
 @transaction.atomic
@@ -107,7 +135,7 @@ def generate_deliveries(day, dairy, user=None):
                 "product": sub.product,
                 "planned_quantity": sub.quantity,
                 "quantity": sub.quantity,
-                "rate": effective_rate(sub),
+                "rate": effective_rate(sub, day),
                 "area": sub.customer.area,
                 "route": sub.customer.route,
                 "status": Delivery.Status.PENDING,

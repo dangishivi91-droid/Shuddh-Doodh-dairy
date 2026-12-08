@@ -34,6 +34,13 @@ from .finance_views import (
     dashboard_series,
     finance_overview,
 )
+from .portal import (
+    PriceRuleViewSet,
+    ServiceRequestViewSet,
+    my_requests,
+    my_supply,
+    vendor_login,
+)
 from .auth_views import (
     change_password,
     login_view,
@@ -66,6 +73,8 @@ router.register("production-batches", ProductionBatchViewSet)
 router.register("stock-counts", StockCountViewSet)
 router.register("expense-categories", ExpenseCategoryViewSet)
 router.register("expenses", ExpenseViewSet)
+router.register("price-rules", PriceRuleViewSet)
+router.register("service-requests", ServiceRequestViewSet)
 
 urlpatterns = [
     path("", api_home, name="api-home"),
@@ -76,6 +85,9 @@ urlpatterns = [
     path("auth/change-password/", change_password, name="auth-change-password"),
     path("auth/staff/", staff_accounts, name="auth-staff"),
     path("me/", my_account, name="my-account"),
+    path("me/requests/", my_requests, name="my-requests"),
+    path("me/supply/", my_supply, name="my-supply"),
+    path("vendors/<int:pk>/portal-login/", vendor_login, name="vendor-portal-login"),
     path("notifications/", my_notifications, name="notifications"),
     path("notifications/read/", mark_notifications_read, name="notifications-read"),
     path("dairy/", dairy_settings, name="dairy-settings"),

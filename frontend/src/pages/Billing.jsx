@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useApi, useApiList } from "../api";
 import { useAuth } from "../context/AuthContext";
 import ExportCsv from "../Components/ExportCsv";
+import PriceRules from "../Components/PriceRules";
 import "./Ops.css";
 
 const TABS = [
@@ -10,6 +11,7 @@ const TABS = [
   { id: "payments", label: "Payments" },
   { id: "ledger", label: "Customer ledger" },
   { id: "ageing", label: "Outstanding" },
+  { id: "prices", label: "Special prices" },
 ];
 
 const SCHEDULES = [
@@ -401,6 +403,7 @@ export default function Billing() {
       {tab === "payments" && <Payments customers={customers} />}
       {tab === "ledger" && <Ledger customers={customers} />}
       {tab === "ageing" && <Ageing />}
+      {tab === "prices" && <PriceRules customers={customers} products={products} canEdit={canEditSubscriptions} />}
     </main>
   );
 }

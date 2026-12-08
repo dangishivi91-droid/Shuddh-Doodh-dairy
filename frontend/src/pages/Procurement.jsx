@@ -293,6 +293,8 @@ function VendorPayments({ vendors }) {
 
 function Statement({ vendors }) {
   const { request } = useApi();
+  const { role } = useAuth();
+  const canCreateLogin = role === "owner" || role === "manager";
   const [vendor, setVendor] = useState("");
   const now = new Date();
   const [range, setRange] = useState([iso(new Date(now.getFullYear(), now.getMonth(), 1)), iso()]);
@@ -306,6 +308,17 @@ function Statement({ vendors }) {
 
   useEffect(() => { load(); }, [load]);
 
+  const createLogin = async () => {
+    const phone = window.prompt("Vendor mobile number (10 digits)", vendors.find((v) => `${v.id}` === vendor)?.phone || "");
+    if (!phone) return;
+    const password = window.prompt("Set a password for the vendor (at least 8 characters)");
+    if (!password) return;
+    try {
+      await request(`vendors/${vendor}/portal-login`, { method: "POST", body: JSON.stringify({ phone, password }) });
+      window.alert("Login created. The vendor can now sign in and see their milk, statement and payments.");
+    } catch (e) { setError(e.message); }
+  };
+
   return (
     <section className="ops-panel">
       <div className="ops-toolbar">
@@ -313,6 +326,7 @@ function Statement({ vendors }) {
         <label>From<input type="date" value={range[0]} onChange={(e) => setRange([e.target.value, range[1]])} /></label>
         <label>To<input type="date" value={range[1]} onChange={(e) => setRange([range[0], e.target.value])} /></label>
         {data && <button className="ops-btn" type="button" onClick={() => window.print()}>Print statement</button>}
+        {vendor && canCreateLogin && <button className="ops-btn" type="button" onClick={createLogin}>Give vendor a login</button>}
         {data && <ExportCsv filename={`vendor-statement-${vendor}-${range[0]}-to-${range[1]}`} />}
       </div>
       {error && <p className="ops-notice error">{error}</p>}

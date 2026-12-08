@@ -17,6 +17,8 @@ import Platform from './pages/Platform'
 import Procurement from './pages/Procurement'
 import StockProduction from './pages/StockProduction'
 import Accounts from './pages/Accounts'
+import Requests from './pages/Requests'
+import VendorPortal from './pages/VendorPortal'
 import InstallPrompt from './Components/InstallPrompt'
 import './Components/InstallPrompt.css'
 import { LanguageProvider } from './i18n/LanguageContext'
@@ -47,6 +49,11 @@ function ProtectedRoute() {
   }
 
   return <Outlet />
+}
+
+function SelfService() {
+  const { role } = useAuth()
+  return role === 'vendor' ? <VendorPortal /> : <MyAccount />
 }
 
 function StartPage() {
@@ -80,7 +87,7 @@ export default function App() {
           <Route path="/" element={<StartPage />} />
 
           <Route element={<ProtectedRoute />}>
-            <Route path="/my" element={<MyAccount />} />
+            <Route path="/my" element={<SelfService />} />
             <Route path="/platform" element={<Platform />} />
             <Route element={<AppLayout />}>
               <Route path="/home" element={<Home />} />
@@ -94,6 +101,7 @@ export default function App() {
               <Route path="/procurement" element={<Procurement />} />
               <Route path="/stock" element={<StockProduction />} />
               <Route path="/accounts" element={<Accounts />} />
+              <Route path="/requests" element={<Requests />} />
 
               <Route
                 path="/manager"

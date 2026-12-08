@@ -15,3 +15,34 @@
 .my-empty{color:#8a958b;margin:0}
 .my-error{background:#fbeceb;color:#9b3b32;padding:10px;border-radius:8px}
 body:has(.my-page){background:#f7f8f3}
+
+.my-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.my-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.my-form input,
+.my-form select,
+.my-form button {
+  padding: 8px 10px;
+}
+
+.my-panel {
+  overflow-x: auto;
+}
+
+@media print {
+  .my-header button,
+  .my-form {
+    display: none;
+  }
+}

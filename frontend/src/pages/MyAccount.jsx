@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApi } from '../api'
 import { useAuth } from '../context/AuthContext'
+import MyRequests from '../Components/MyRequests'
 import LanguageSwitch from '../Components/LanguageSwitch'
 import NotificationBell from '../Components/NotificationBell'
 import { useLanguage } from '../i18n/LanguageContext'
@@ -64,6 +65,8 @@ export default function MyAccount() {
               </table>
             )}
           </section>
+
+          <MyRequests subscriptions={data.subscriptions} />
 
           <section className="my-panel">
             <h2>{t('Monthly bills')}</h2>
