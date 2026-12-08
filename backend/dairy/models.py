@@ -946,3 +946,12 @@ class StockTransfer(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class PaymentReminder(models.Model):
+    dairy = dairy_fk(null=False)
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="reminders")
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="reminders")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    sent_on = models.DateField()
+    channel = models.CharField(max_length=10, default="in_app")  # in_app / no_login

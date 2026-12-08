@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from io import StringIO
 
@@ -6,7 +6,9 @@ from django.core.management import call_command
 from django.test import TestCase
 
 from . import billing
-from .models import Customer, Expense, FinanceTransaction, Payment
+from .models import (
+    Customer, Delivery, Expense, FinanceTransaction, Invoice, Payment, PaymentReminder, Product, Subscription,
+)
 from .test_utils import test_dairy
 
 
@@ -30,3 +32,31 @@ class LegacyImportTests(TestCase):
         self.assertIn("2 x already moved", run("--apply"))
         self.assertEqual((Payment.objects.count(), Expense.objects.count()), (1, 1))
         self.assertEqual(billing.customer_balance(customer), Decimal("-100.00"))
+
+
+class DailyJobsTests(TestCase):
+    def test_deliveries_bills_and_reminders_are_not_repeated(self):
+        dairy = test_dairy()
+        customer = Customer.objects.create(dairy=dairy, name="Sita")
+        product = Product.objects.create(dairy=dairy, name="Milk", unit="L", sale_rate=Decimal("60"),
+                                         opening_stock=Decimal("100"))
+        first = date.today().replace(day=1)
+        last_month = first - timedelta(days=1)
+        Subscription.objects.create(dairy=dairy, customer=customer, product=product, quantity=Decimal("1"),
+                                    start_date=first)
+        Delivery.objects.create(dairy=dairy, customer=customer, product=product, date=last_month,
+                                quantity=Decimal("2"), rate=Decimal("60"), status="Delivered")
+
+        def run(day, *args):
+            call_command("run_daily_jobs", f"--date={day}", *args, stdout=StringIO(), stderr=StringIO())
+
+        for _ in range(2):
+            run(first, "--bill")
+        self.assertEqual(Invoice.objects.count(), 1)
+        self.assertEqual(Delivery.objects.filter(date=first).count(), 1)
+        later = Invoice.objects.get().due_date + timedelta(days=1)
+        for day in (later, later, later + timedelta(days=3)):
+            run(day, "--remind")
+        self.assertEqual(PaymentReminder.objects.count(), 1)
+        run(later + timedelta(days=7), "--remind")
+        self.assertEqual(PaymentReminder.objects.count(), 2)

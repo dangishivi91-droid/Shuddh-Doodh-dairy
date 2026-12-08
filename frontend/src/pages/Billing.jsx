@@ -3,6 +3,7 @@ import { useApi, useApiList } from "../api";
 import { useAuth } from "../context/AuthContext";
 import ExportCsv from "../Components/ExportCsv";
 import PriceRules from "../Components/PriceRules";
+import Reminders from "../Components/Reminders";
 import "./Ops.css";
 
 const TABS = [
@@ -12,6 +13,7 @@ const TABS = [
   { id: "ledger", label: "Customer ledger" },
   { id: "ageing", label: "Outstanding" },
   { id: "prices", label: "Special prices" },
+  { id: "reminders", label: "Reminders" },
 ];
 
 const SCHEDULES = [
@@ -403,6 +405,7 @@ export default function Billing() {
       {tab === "payments" && <Payments customers={customers} />}
       {tab === "ledger" && <Ledger customers={customers} />}
       {tab === "ageing" && <Ageing />}
+      {tab === "reminders" && <Reminders />}
       {tab === "prices" && <PriceRules customers={customers} products={products} canEdit={canEditSubscriptions} />}
     </main>
   );
