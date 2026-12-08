@@ -77,3 +77,13 @@ class AdjustmentTests(APITestCase):
         self.assertEqual(billing.customer_balance(self.customer), D("205.00"))
         self.assertEqual(Adjustment.objects.count(), 1)
         self.assertEqual(Invoice.objects.count(), 1)
+
+class BillingCycleTests(APITestCase):
+    def test_periods_follow_the_cycle(self):
+        day = date(2026, 6, 1)  # a Monday and the 1st
+        self.assertEqual(billing.cycle_period("weekly", day), (date(2026, 5, 25), date(2026, 5, 31)))
+        self.assertEqual(billing.cycle_period("fortnightly", day), (date(2026, 5, 16), date(2026, 5, 31)))
+        self.assertEqual(billing.cycle_period("fortnightly", date(2026, 6, 16)), (date(2026, 6, 1), date(2026, 6, 15)))
+        self.assertEqual(billing.cycle_period("monthly", day), (date(2026, 5, 1), date(2026, 5, 31)))
+        self.assertIsNone(billing.cycle_period("monthly", date(2026, 6, 2)))
+        self.assertIsNone(billing.cycle_period("weekly", date(2026, 6, 2)))

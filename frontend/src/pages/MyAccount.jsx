@@ -7,6 +7,7 @@ import LanguageSwitch from '../Components/LanguageSwitch'
 import NotificationBell from '../Components/NotificationBell'
 import { useLanguage } from '../i18n/LanguageContext'
 import './MyAccount.css'
+import PrintDoc, { Receipt } from '../Components/PrintDoc'
 
 const money = (value) => `₹${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 
@@ -17,6 +18,7 @@ export default function MyAccount() {
   const { t } = useLanguage()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
+  const [doc, setDoc] = useState(null)
 
   useEffect(() => {
     request('me').then(setData).catch((err) => setError(err.message))
@@ -41,6 +43,30 @@ export default function MyAccount() {
 
       {error && <p className="my-error" role="alert">{error}</p>}
       {!data && !error && <p role="status">{t('Loading your account...')}</p>}
+
+      {data && doc?.type === 'receipt' && <Receipt dairy={data.dairy_name} party={data.customer.name} payment={doc.item} onClose={() => setDoc(null)} />}
+      {data && doc?.type === 'bill' && (
+        <PrintDoc title={`${data.dairy_name} · ${t('Bill')} ${doc.item.number}`}
+          subtitle={`${data.customer.name} · ${doc.item.period} · ${t('Pay by')} ${doc.item.due_date}`} onClose={() => setDoc(null)}>
+          <table>
+            <thead><tr><th>{t('Item')}</th><th>{t('Qty')}</th><th>{t('Rate')}</th><th>{t('Amount')}</th></tr></thead>
+            <tbody>
+              {doc.item.items.map((x) => <tr key={x.id}><td>{x.description}</td><td>{x.quantity}</td><td>{money(x.rate)}</td><td>{money(x.amount)}</td></tr>)}
+              <tr><th colSpan={3}>{t('This bill')}</th><td>{money(doc.item.amount)}</td></tr>
+              <tr><th colSpan={3}>{t('Previous balance')}</th><td>{money(doc.item.previous_balance)}</td></tr>
+              <tr><th colSpan={3}>{t('Net payable')}</th><td>{money(doc.item.net_payable)}</td></tr>
+            </tbody>
+          </table>
+        </PrintDoc>
+      )}
+      {data && doc?.type === 'statement' && (
+        <PrintDoc title={`${data.dairy_name} · ${t('Statement')}`} subtitle={data.customer.name} onClose={() => setDoc(null)}>
+          <table>
+            <thead><tr><th>{t('Date')}</th><th>{t('Details')}</th><th>{t('Debit')}</th><th>{t('Credit')}</th><th>{t('Balance')}</th></tr></thead>
+            <tbody>{data.statement.map((r, i) => <tr key={r.id || `row-${i}`}><td>{r.date || '—'}</td><td>{r.description}</td><td>{money(r.debit)}</td><td>{money(r.credit)}</td><td>{money(r.balance)}</td></tr>)}</tbody>
+          </table>
+        </PrintDoc>
+      )}
 
       {data && (
         <>
@@ -70,11 +96,13 @@ export default function MyAccount() {
 
           <section className="my-panel">
             <h2>{t('Monthly bills')}</h2>
+            <button type="button" onClick={() => { setDoc({ type: 'statement' }); window.scrollTo(0, 0) }}>{t('View statement')}</button>
             {data.invoices.length === 0 ? <p className="my-empty">{t('No bills yet.')}</p> : (
               <table>
-                <thead><tr><th>{t('Bill no.')}</th><th>{t('Period')}</th><th>{t('Amount')}</th><th>{t('Still due')}</th><th>{t('Pay by')}</th></tr></thead>
+                <thead><tr><th>{t('Bill no.')}</th><th>{t('Period')}</th><th>{t('Amount')}</th><th>{t('Still due')}</th><th>{t('Pay by')}</th><th /></tr></thead>
                 <tbody>{data.invoices.map((i) => (
-                  <tr key={i.id}><td>{i.number}</td><td>{i.period}</td><td>{money(i.amount)}</td><td>{money(i.due)}</td><td>{i.due_date}</td></tr>
+                  <tr key={i.id}><td>{i.number}</td><td>{i.period}</td><td>{money(i.amount)}</td><td>{money(i.due)}</td><td>{i.due_date}</td>
+                    <td><button type="button" onClick={() => { setDoc({ type: 'bill', item: i }); window.scrollTo(0, 0) }}>{t('View bill')}</button></td></tr>
                 ))}</tbody>
               </table>
             )}
@@ -96,10 +124,11 @@ export default function MyAccount() {
             <h2>{t('Payments')}</h2>
             {data.payments.length === 0 && data.transactions.length === 0 ? <p className="my-empty">{t('No payments yet.')}</p> : (
               <table>
-                <thead><tr><th>{t('Date')}</th><th>{t('Type')}</th><th>{t('Amount')}</th><th>{t('Method')}</th></tr></thead>
+                <thead><tr><th>{t('Date')}</th><th>{t('Type')}</th><th>{t('Amount')}</th><th>{t('Method')}</th><th /></tr></thead>
                 <tbody>
                   {data.payments.map((p) => (
-                    <tr key={`p${p.id}`}><td>{p.date}</td><td>{t('Payment')}</td><td>{money(p.amount)}</td><td>{p.method}</td></tr>
+                    <tr key={`p${p.id}`}><td>{p.date}</td><td>{t('Payment')}</td><td>{money(p.amount)}</td><td>{p.method}</td>
+                      <td><button type="button" onClick={() => { setDoc({ type: 'receipt', item: p }); window.scrollTo(0, 0) }}>{t('Receipt')}</button></td></tr>
                   ))}
                   {data.transactions.map((t) => (
                     <tr key={`t${t.id}`}><td>{t.date}</td><td>{t.type === 'Sale invoice' ? 'Bill (old)' : 'Payment (old)'}</td><td>{money(t.amount)}</td><td>{t.method || '—'}</td></tr>

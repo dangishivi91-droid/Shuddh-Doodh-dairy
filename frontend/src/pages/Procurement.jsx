@@ -1,4 +1,5 @@
 import T from "../i18n/T";
+import { Receipt } from "../Components/PrintDoc";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApi, useApiList } from "../api";
 import { useAuth } from "../context/AuthContext";
@@ -218,6 +219,7 @@ function RateRules({ vendors, canEdit }) {
 
 function VendorPayments({ vendors }) {
   const { request } = useApi();
+  const [receipt, setReceipt] = useState(null);
   const { data: payments, reload } = useApiList("vendor-payments");
   const { data: payables, reload: reloadPayables } = useApiList("reports/vendor-payables");
   const [notice, setNotice] = useState({ text: "", error: false });
@@ -249,6 +251,7 @@ function VendorPayments({ vendors }) {
   return (
     <>
       <Notice notice={notice} />
+      {receipt && <Receipt dairy={receipt.dairy_name} party={receipt.vendor_name} payment={receipt} paidToVendor onClose={() => setReceipt(null)} />}
       <section className="ops-panel">
         <h2><T>Amount to pay vendors</T></h2>
         <ExportCsv filename="vendor-payables" />
@@ -283,7 +286,10 @@ function VendorPayments({ vendors }) {
             <tbody>{payments.map((p) => (
               <tr key={p.id}><td>{p.date}</td><td>{p.vendor_name}</td><td>{p.kind}</td><td>{p.method}</td><td>{p.reference || "—"}</td><td className="num">{rupees(p.amount)}</td>
                 <td><span className={`ops-pill ${p.status === "reversed" ? "bad" : "good"}`}>{p.status}</span></td>
-                <td>{p.status === "posted" && <button className="ops-btn danger" type="button" onClick={() => reverse(p)}><T>Reverse</T></button>}</td></tr>
+                <td><div className="ops-actions">
+                  <button className="ops-btn" type="button" onClick={() => setReceipt(p)}><T>Receipt</T></button>
+                  {p.status === "posted" && <button className="ops-btn danger" type="button" onClick={() => reverse(p)}><T>Reverse</T></button>}
+                </div></td></tr>
             ))}</tbody>
           </table>
         )}

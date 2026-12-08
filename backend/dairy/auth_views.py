@@ -340,6 +340,8 @@ def my_account(request):
                      "address": customer.address},
         "outstanding": str(billing.customer_balance(customer)),
         "advance": str(billing.unallocated_advance(customer)),
+        "dairy_name": customer.dairy.name,
+        "statement": billing.ledger_rows(customer),
         "subscriptions": [
             {"id": s.id, "product": s.product.name, "quantity": str(s.quantity),
              "schedule": s.get_schedule_display(), "status": s.status,
@@ -356,11 +358,15 @@ def my_account(request):
             {"id": i.id, "number": i.number, "date": i.invoice_date,
              "period": f"{i.period_start} to {i.period_end}", "amount": str(i.subtotal),
              "net_payable": str(i.net_payable), "due": str(billing.invoice_due(i)),
-             "due_date": i.due_date}
-            for i in invoices
+             "due_date": i.due_date, "period_start": i.period_start, "period_end": i.period_end,
+             "previous_balance": str(i.previous_balance),
+             "items": [{"id": x.id, "description": x.description, "quantity": str(x.quantity),
+                        "rate": str(x.rate), "amount": str(x.amount)} for x in i.items.all()]}
+            for i in invoices.prefetch_related("items")
         ],
         "payments": [
-            {"id": p.id, "date": p.date, "amount": str(p.amount), "method": p.get_method_display()}
+            {"id": p.id, "date": p.date, "amount": str(p.amount), "method": p.get_method_display(),
+             "reference": p.reference or ""}
             for p in payments
         ],
         "transactions": [

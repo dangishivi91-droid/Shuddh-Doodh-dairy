@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useApi, useApiList } from "../api";
 import PartyTools from "../Components/PartyTools";
+import CustomerBilling from "../Components/CustomerBilling";
 
 const sections = [
   "Daily delivery",
@@ -143,6 +144,7 @@ export default function CustomerDetails() {
       <section className="cd-summary"><div><small><T>Outstanding balance</T></small><strong>{formatCurrency(Math.max(0, outstanding))}</strong></div><div><small><T>This month’s consumption</T></small><strong>{monthlyQuantity.toFixed(2)} <T>units</T></strong></div><div><small><T>Last payment</T></small><strong>{latestPayment ? formatCurrency(Number(latestPayment.amount)) : "—"} <em>{latestPayment ? `· ${formatDate(latestPayment.date)}` : ""}</em></strong></div></section>
       <nav className="cd-tabs" aria-label="Customer information sections">{sections.map((section) => <button key={section} className={activeSection === section ? "active" : ""} onClick={() => setActiveSection(section)}><T>{section}</T></button>)}</nav>
       <section className="cd-content"><div className="cd-content-heading"><h3>{activeSection}</h3>{activeSection !== "Inactive customers" && <span>{activeSection === "Daily delivery" ? "Latest records" : "Customer records"}</span>}</div>{renderSection()}</section>
+      {customer && <CustomerBilling key={customer.id} customer={customer} onSaved={reloadCustomers} />}
       <PartyTools kind="customers" party={customer} onImported={reloadCustomers} />
       <footer className="cd-footer"><T>Shuddh Dairy Farm · Customer records</T></footer>
       {notice && <div className="cd-toast" role="status">{notice}</div>}

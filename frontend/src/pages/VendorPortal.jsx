@@ -6,6 +6,7 @@ import LanguageSwitch from '../Components/LanguageSwitch'
 import NotificationBell from '../Components/NotificationBell'
 import { useLanguage } from '../i18n/LanguageContext'
 import './MyAccount.css'
+import { Receipt } from '../Components/PrintDoc'
 
 const money = (value) => `₹${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 const iso = (d = new Date()) =>
@@ -19,6 +20,7 @@ export default function VendorPortal() {
   const [range, setRange] = useState({ from: iso(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), to: iso() })
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
+  const [receipt, setReceipt] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -51,6 +53,8 @@ export default function VendorPortal() {
         <button type="button" onClick={() => window.print()}>{t('Print / save PDF')}</button>
       </section>
 
+      {receipt && data && <Receipt dairy={data.dairy_name} party={data.vendor_name} payment={receipt} paidToVendor onClose={() => setReceipt(null)} />}
+
       {error && <p className="my-error" role="alert">{error}</p>}
       {!data && !error && <p role="status">{t('Loading your account...')}</p>}
 
@@ -77,9 +81,10 @@ export default function VendorPortal() {
             <h2>{t('Payments')}</h2>
             {data.payments.length === 0 ? <p className="my-empty">{t('No payments yet.')}</p> : (
               <table>
-                <thead><tr><th>{t('Date')}</th><th>{t('Amount')}</th><th>{t('Method')}</th><th>{t('Status')}</th></tr></thead>
+                <thead><tr><th>{t('Date')}</th><th>{t('Amount')}</th><th>{t('Method')}</th><th>{t('Status')}</th><th /></tr></thead>
                 <tbody>{data.payments.map((p) => (
-                  <tr key={p.id}><td>{p.date}</td><td>{money(p.amount)}</td><td>{p.method}</td><td>{t(p.status)}</td></tr>
+                  <tr key={p.id}><td>{p.date}</td><td>{money(p.amount)}</td><td>{p.method}</td><td>{t(p.status)}</td>
+                    <td><button type="button" onClick={() => setReceipt(p)}>{t('Receipt')}</button></td></tr>
                 ))}</tbody>
               </table>
             )}

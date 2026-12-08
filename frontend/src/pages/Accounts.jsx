@@ -157,6 +157,8 @@ function Overview({ canSetOpening }) {
               <article><span><T>Sales (delivered)</T></span><b>{rupees(data.sales)}</b></article>
               <article><span><T>Milk purchased</T></span><b>{rupees(data.procurement)}</b></article>
               <article><span><T>Expenses</T></span><b>{rupees(data.expenses)}</b></article>
+              <article><span><T>Credit notes</T></span><b>{rupees(data.credit_notes)}</b></article>
+              <article><span><T>Late fees and extra charges</T></span><b>{rupees(data.other_charges)}</b></article>
               <article><span><T>Operating margin</T></span><b>{rupees(data.operating_margin)}</b></article>
               <article><span><T>Customers owe</T></span><b>{rupees(data.receivables)}</b></article>
               <article><span><T>You owe vendors</T></span><b>{rupees(data.payables)}</b></article>
@@ -166,11 +168,11 @@ function Overview({ canSetOpening }) {
             <h2><T>Cash flow (money actually moved)</T></h2>
             <ExportCsv filename={`cash-flow-${range.from}-to-${range.to}`} />
             <table className="ops-table">
-              <thead><tr><th><T>Account</T></th><th className="num"><T>Received</T></th><th className="num"><T>Paid vendors</T></th><th className="num"><T>Expenses</T></th><th className="num"><T>Balance on</T> {range.to}</th>{canSetOpening && <th><T>Opening</T></th>}</tr></thead>
+              <thead><tr><th><T>Account</T></th><th className="num"><T>Received</T></th><th className="num"><T>Paid vendors</T></th><th className="num"><T>Expenses</T></th><th className="num"><T>Refunds</T></th><th className="num"><T>Balance on</T> {range.to}</th>{canSetOpening && <th><T>Opening</T></th>}</tr></thead>
               <tbody>{KINDS.map(([k, label]) => (
                 <tr key={k}>
                   <td>{label}</td><td className="num">{rupees(data.flows.received[k])}</td><td className="num">{rupees(data.flows.paid_vendors[k])}</td>
-                  <td className="num">{rupees(data.flows.expenses[k])}</td><td className="num">{rupees(data.balances[k])}</td>
+                  <td className="num">{rupees(data.flows.expenses[k])}</td><td className="num">{rupees(data.flows.refunds?.[k])}</td><td className="num">{rupees(data.balances[k])}</td>
                   {canSetOpening && <td><button className="ops-btn" type="button" onClick={() => setOpening(k, label)}><T>Set</T></button></td>}
                 </tr>
               ))}</tbody>

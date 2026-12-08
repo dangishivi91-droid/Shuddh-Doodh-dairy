@@ -194,6 +194,8 @@ def my_supply(request):
     return Response({
         "statement": procurement.statement(vendor, start, end),
         "balance": str(procurement.vendor_balance(vendor)),
+        "dairy_name": vendor.dairy.name,
+        "vendor_name": vendor.name,
         "collections": [
             {"id": c.id, "date": c.date, "shift": c.shift, "milk_type": c.milk_type, "quantity": str(c.quantity),
              "unit": c.unit, "fat": str(c.fat), "snf": str(c.snf), "rate": str(c.rate_per_litre or 0),

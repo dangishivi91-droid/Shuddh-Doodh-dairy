@@ -546,7 +546,7 @@ class SubscriptionViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
 class InvoiceItemSerializer(TenantModelSerializer):
     class Meta:
         model = InvoiceItem
-        fields = ["id", "product", "description", "quantity", "rate", "amount"]
+        fields = ["id", "product", "description", "quantity", "rate", "amount", "kind"]
 
 
 class InvoiceSerializer(TenantModelSerializer):
@@ -554,6 +554,7 @@ class InvoiceSerializer(TenantModelSerializer):
     items = InvoiceItemSerializer(many=True, read_only=True)
     paid = serializers.SerializerMethodField()
     due = serializers.SerializerMethodField()
+    dairy_name = serializers.CharField(source="dairy.name", read_only=True)
 
     class Meta:
         model = Invoice
@@ -611,6 +612,7 @@ class InvoiceViewSet(TenantViewSetMixin, viewsets.ReadOnlyModelViewSet):
 class PaymentSerializer(TenantModelSerializer):
     customer_name = serializers.CharField(source="customer.name", read_only=True)
     allocated = serializers.SerializerMethodField()
+    dairy_name = serializers.CharField(source="dairy.name", read_only=True)
 
     class Meta:
         model = Payment
@@ -713,6 +715,7 @@ class RateRuleViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
 
 class VendorPaymentSerializer(TenantModelSerializer):
     vendor_name = serializers.CharField(source="vendor.name", read_only=True)
+    dairy_name = serializers.CharField(source="dairy.name", read_only=True)
 
     class Meta:
         model = VendorPayment

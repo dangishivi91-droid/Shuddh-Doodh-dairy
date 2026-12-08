@@ -8,11 +8,17 @@ export default function Reminders() {
   const { data, error, reload } = useApiList("payment-reminders");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const { data: owing } = useApiList("reports/ageing");
+  const [chosen, setChosen] = useState([]);
+  const toggle = (id) => setChosen(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
 
   const send = async () => {
     setBusy(true);
     try {
-      const result = await request("payment-reminders/send", { method: "POST" });
+      const result = await request("payment-reminders/send", {
+        method: "POST",
+        body: JSON.stringify(chosen.length ? { customers: chosen } : {}),
+      });
       setMessage(`${result.sent} reminder(s) recorded. ${result.without_login} customer(s) have no login, so please phone them.`);
       await reload();
     } catch (requestError) {
@@ -25,7 +31,15 @@ export default function Reminders() {
   return (
     <section className="ops-panel">
       <h2><T>Payment reminders</T></h2>
-      <p className="ops-hint"><T>For bills past the due date. The same bill is reminded at most once in 7 days. Reminders appear inside the app only.</T></p>
+      <p className="ops-hint"><T>Timing is set in Dairy profile. Choose customers, or choose nobody to remind everyone who is due. Reminders appear inside the app only.</T></p>
+      {owing.length > 0 && (
+        <fieldset style={{ border: 0, padding: 0, display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <legend><T>Customers who owe money</T></legend>
+          {owing.map((r) => (
+            <label key={r.customer_id}><input type="checkbox" checked={chosen.includes(r.customer_id)} onChange={() => toggle(r.customer_id)} /> {r.customer} (₹{r.balance})</label>
+          ))}
+        </fieldset>
+      )}
       <button className="ops-btn primary" type="button" disabled={busy} onClick={send}><T>Send due reminders</T></button>
       {(message || error) && <p className="ops-notice" role="status">{message || error}</p>}
       {data.length === 0 ? <p className="ops-empty"><T>No reminders yet.</T></p> : (

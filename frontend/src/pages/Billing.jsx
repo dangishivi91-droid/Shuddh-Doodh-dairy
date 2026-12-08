@@ -1,16 +1,20 @@
 import T from "../i18n/T";
+import { useLanguage } from "../i18n/LanguageContext";
 import { useCallback, useEffect, useState } from "react";
 import { useApi, useApiList } from "../api";
 import { useAuth } from "../context/AuthContext";
 import ExportCsv from "../Components/ExportCsv";
 import PriceRules from "../Components/PriceRules";
 import Reminders from "../Components/Reminders";
+import Adjustments from "../Components/Adjustments";
+import PrintDoc, { Receipt } from "../Components/PrintDoc";
 import "./Ops.css";
 
 const TABS = [
   { id: "subscriptions", label: "Subscriptions" },
   { id: "bills", label: "Monthly bills" },
   { id: "payments", label: "Payments" },
+  { id: "adjustments", label: "Credits & refunds" },
   { id: "ledger", label: "Customer ledger" },
   { id: "ageing", label: "Outstanding" },
   { id: "prices", label: "Special prices" },
@@ -148,14 +152,11 @@ function Subscriptions({ customers, products, canEdit }) {
 }
 
 function InvoicePrint({ invoice, onClose }) {
+  const { t } = useLanguage();
   return (
-    <section className="ops-panel">
-      <div className="ops-actions no-print" style={{ justifyContent: "flex-end" }}>
-        <button className="ops-btn" type="button" onClick={() => window.print()}><T>Print / Save PDF</T></button>
-        <button className="ops-btn" type="button" onClick={onClose}><T>Close</T></button>
-      </div>
-      <h2><T>Shuddh Doodh Dairy · Bill</T> {invoice.number}</h2>
-      <p>{invoice.customer_name} <T>· Period</T> {invoice.period_start} <T>to</T> {invoice.period_end} <T>· Bill date</T> {invoice.invoice_date} <T>· Due</T> {invoice.due_date}</p>
+    <PrintDoc title={`${invoice.dairy_name} \u00b7 ${t("Bill")} ${invoice.number}`}
+      subtitle={`${invoice.customer_name} \u00b7 ${t("Period")} ${invoice.period_start} ${t("to")} ${invoice.period_end} \u00b7 ${t("Bill date")} ${invoice.invoice_date} \u00b7 ${t("Due")} ${invoice.due_date}`}
+      onClose={onClose}>
       <table className="ops-table">
         <thead><tr><th><T>Item</T></th><th className="num"><T>Qty</T></th><th className="num"><T>Rate</T></th><th className="num"><T>Amount</T></th></tr></thead>
         <tbody>{invoice.items.map((i) => <tr key={i.id}><td>{i.description}</td><td className="num">{i.quantity}</td><td className="num">{rupees(i.rate)}</td><td className="num">{rupees(i.amount)}</td></tr>)}</tbody>
@@ -166,7 +167,7 @@ function InvoicePrint({ invoice, onClose }) {
         </tfoot>
       </table>
       {invoice.status === "void" && <p className="ops-notice error"><T>VOID:</T> {invoice.void_reason}</p>}
-    </section>
+    </PrintDoc>
   );
 }
 
@@ -248,6 +249,7 @@ function Payments({ customers }) {
   const blank = { customer: "", amount: "", method: "cash", date: iso(new Date()), reference: "", note: "" };
   const [form, setForm] = useState(blank);
   const [key, setKey] = useState(() => crypto.randomUUID());
+  const [receipt, setReceipt] = useState(null);
 
   const save = async (event) => {
     event.preventDefault();
@@ -277,6 +279,7 @@ function Payments({ customers }) {
   return (
     <>
       {notice}
+      {receipt && <Receipt dairy={receipt.dairy_name} party={receipt.customer_name} payment={receipt} onClose={() => setReceipt(null)} />}
       <section className="ops-panel">
         <h2><T>Record payment</T></h2>
         <form className="ops-form" onSubmit={save}>
@@ -305,7 +308,10 @@ function Payments({ customers }) {
                 <td className="num">{rupees(p.amount)}</td>
                 <td>{p.allocated.length ? p.allocated.map((a) => `${a.invoice}: ${rupees(a.amount)}`).join(", ") : p.status === "posted" ? "Advance" : "—"}</td>
                 <td><span className={`ops-pill ${p.status === "reversed" ? "bad" : "good"}`}>{p.status}</span>{p.reverse_reason ? ` ${p.reverse_reason}` : ""}</td>
-                <td>{p.status === "posted" && <button className="ops-btn danger" type="button" onClick={() => reverse(p)}><T>Reverse</T></button>}</td>
+                <td><div className="ops-actions">
+                  <button className="ops-btn" type="button" onClick={() => setReceipt(p)}><T>Receipt</T></button>
+                  {p.status === "posted" && <button className="ops-btn danger" type="button" onClick={() => reverse(p)}><T>Reverse</T></button>}
+                </div></td>
               </tr>
             ))}</tbody>
           </table>
@@ -404,6 +410,7 @@ export default function Billing() {
       {tab === "subscriptions" && <Subscriptions customers={customers} products={products} canEdit={canEditSubscriptions} />}
       {tab === "bills" && <Bills customers={customers} />}
       {tab === "payments" && <Payments customers={customers} />}
+      {tab === "adjustments" && <Adjustments customers={customers} />}
       {tab === "ledger" && <Ledger customers={customers} />}
       {tab === "ageing" && <Ageing />}
       {tab === "reminders" && <Reminders />}

@@ -17,10 +17,10 @@ export default function DairySettings() {
   const save = async (event) => {
     event.preventDefault();
     try {
-      const { name, phone, email, address, logo_url, gst_number, timezone, default_language, invoice_prefix, payment_due_days, request_cutoff_hour } = form;
+      const { name, phone, email, address, logo_url, gst_number, timezone, default_language, invoice_prefix, payment_due_days, request_cutoff_hour, tax_enabled, late_fee_amount, late_fee_after_days, reminder_days_before, reminder_on_due_date, reminder_repeat_days } = form;
       setForm(await request("dairy", {
         method: "PATCH",
-        body: JSON.stringify({ name, phone, email, address, logo_url, gst_number, timezone, default_language, invoice_prefix, payment_due_days, request_cutoff_hour }),
+        body: JSON.stringify({ name, phone, email, address, logo_url, gst_number, timezone, default_language, invoice_prefix, payment_due_days, request_cutoff_hour, tax_enabled, late_fee_amount, late_fee_after_days, reminder_days_before, reminder_on_due_date, reminder_repeat_days }),
       }));
       setNotice({ text: "Settings saved.", error: false });
     } catch (error) {
@@ -30,6 +30,10 @@ export default function DairySettings() {
 
   const field = (key, label, props = {}) => (
     <label>{label}<input value={form[key] ?? ""} onChange={(e) => setForm({ ...form, [key]: e.target.value })} {...props} /></label>
+  );
+
+  const check = (key, label) => (
+    <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" checked={!!form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.checked })} /><T>{label}</T></label>
   );
 
   return (
@@ -64,6 +68,12 @@ export default function DairySettings() {
               {field("invoice_prefix", "Bill number prefix", { pattern: "[A-Z0-9]{1,10}", title: "1-10 capital letters or digits" })}
               {field("payment_due_days", "Days to pay a bill", { type: "number", min: 0, max: 90 })}
               {field("request_cutoff_hour", "Customer requests for tomorrow close at (hour, 0-23)", { type: "number", min: 0, max: 23 })}
+              {check("tax_enabled", "Add product tax to bills")}
+              {field("late_fee_amount", "Late fee (₹, 0 = none)", { type: "number", min: 0, step: "0.01" })}
+              {field("late_fee_after_days", "Late fee after days overdue", { type: "number", min: 0, max: 90 })}
+              {field("reminder_days_before", "Remind days before due date (0 = no)", { type: "number", min: 0, max: 30 })}
+              {check("reminder_on_due_date", "Remind on the due date")}
+              {field("reminder_repeat_days", "Repeat overdue reminder every (days)", { type: "number", min: 1, max: 60 })}
               <button className="ops-btn primary" type="submit"><T>Save settings</T></button>
             </form>
           </section>

@@ -1,0 +1,10 @@
+.print-doc{background:#fff;border:1px solid #dce5d9;border-radius:8px;padding:18px;margin:0 0 16px;overflow-x:auto}
+.print-doc table{width:100%;border-collapse:collapse}
+.print-doc th,.print-doc td{border-bottom:1px solid #e7ece5;padding:7px 9px;text-align:left}
+.print-doc-actions{display:flex;gap:8px;justify-content:flex-end}
+@media print{
+  body:has(.print-doc) *{visibility:hidden}
+  body:has(.print-doc) .print-doc,body:has(.print-doc) .print-doc *{visibility:visible}
+  body:has(.print-doc) .print-doc{position:absolute;left:0;top:0;width:100%;border:0}
+  .print-doc-actions{display:none}
+}

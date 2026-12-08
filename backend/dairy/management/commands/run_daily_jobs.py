@@ -2,7 +2,7 @@
 
     python manage.py run_daily_jobs --bill --remind
 """
-from datetime import date, timedelta
+from datetime import date
 
 from django.core.management.base import BaseCommand
 
@@ -11,11 +11,11 @@ from dairy.models import Dairy
 
 
 class Command(BaseCommand):
-    help = "Create today's delivery sheet, last month's bills (on the 1st) and payment reminders."
+    help = "Create today's delivery sheet, due bills and payment reminders."
 
     def add_arguments(self, parser):
         parser.add_argument("--date", type=date.fromisoformat, default=None, help="YYYY-MM-DD, default today")
-        parser.add_argument("--bill", action="store_true", help="On the 1st, bill the previous month")
+        parser.add_argument("--bill", action="store_true", help="Bill each customer when their billing cycle ends")
         parser.add_argument("--remind", action="store_true", help="Send reminders for overdue bills")
 
     def handle(self, *args, **options):
@@ -27,12 +27,18 @@ class Command(BaseCommand):
             try:
                 created, paused = billing.generate_deliveries(day, dairy)
                 line = f"{dairy.slug}: {created} deliveries ({paused} paused)"
-                if options["bill"] and day.day == 1:
-                    end = day - timedelta(days=1)
-                    bills, errors = billing.generate_invoices(dairy, end.replace(day=1), end)
-                    line += f", {len(bills)} bills"
-                    for error in errors:
-                        self.stderr.write(f"{dairy.slug}: {error}")
+                if options["bill"]:
+                    made = 0
+                    for cycle in ("weekly", "fortnightly", "monthly"):
+                        period = billing.cycle_period(cycle, day)
+                        if not period:
+                            continue
+                        bills, errors = billing.generate_invoices(dairy, *period, cycle=cycle)
+                        made += len(bills)
+                        for error in errors:
+                            self.stderr.write(f"{dairy.slug}: {error}")
+                    if made:
+                        line += f", {made} bills"
                 fees = adjustments.apply_late_fees(dairy, day)
                 if fees:
                     line += f", {fees} late fees"

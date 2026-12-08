@@ -269,7 +269,19 @@ def create_invoice(customer, period_start, period_end, user=None, invoice_date=N
     return invoice
 
 
-def generate_invoices(dairy, period_start, period_end, user=None):
+def cycle_period(cycle, day):
+    """The period that is ready to bill on `day` for a billing cycle, or None."""
+    yesterday = day - timedelta(days=1)
+    if cycle == "weekly":
+        return (day - timedelta(days=7), yesterday) if day.weekday() == 0 else None
+    if cycle == "fortnightly":
+        if day.day == 16:
+            return day.replace(day=1), yesterday
+        return (yesterday.replace(day=16), yesterday) if day.day == 1 else None
+    return (yesterday.replace(day=1), yesterday) if day.day == 1 else None
+
+
+def generate_invoices(dairy, period_start, period_end, user=None, cycle=None):
     """Create invoices for every customer of the dairy that has unbilled deliveries."""
     customer_ids = Delivery.objects.filter(
         dairy=dairy,
@@ -278,7 +290,10 @@ def generate_invoices(dairy, period_start, period_end, user=None):
         invoice__isnull=True,
     ).values_list("customer_id", flat=True).distinct()
     created, errors = [], []
-    for customer in Customer.objects.filter(dairy=dairy, pk__in=customer_ids):
+    customers = Customer.objects.filter(dairy=dairy, pk__in=customer_ids)
+    if cycle:
+        customers = customers.filter(billing_cycle=cycle)
+    for customer in customers:
         try:
             created.append(create_invoice(customer, period_start, period_end, user))
         except BillingError as error:
