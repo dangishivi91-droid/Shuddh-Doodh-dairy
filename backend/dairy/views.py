@@ -1,15 +1,18 @@
 
-from datetime import date
+from datetime import date, timedelta
 
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from . import billing
+from . import billing, procurement
 from .models import (
     AuditLog,
+    RateRule,
+    VendorPayment,
     Invoice,
     InvoiceItem,
     Payment,
@@ -43,10 +46,26 @@ class VendorSerializer(TenantModelSerializer):
 
 class CollectionRecordSerializer(TenantModelSerializer):
     vendor_name = serializers.CharField(source="vendor.name", read_only=True)
+    rate_rule_name = serializers.CharField(source="rate_rule.name", read_only=True, default=None)
+    correction_reason = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
     class Meta:
         model = CollectionRecord
         fields = "__all__"
+        read_only_fields = [
+            "gross_amount", "deduction", "bonus", "net_amount", "rate_rule",
+            "rate_source", "created_by", "created_at",
+        ]
+        extra_kwargs = {"rate_per_litre": {"required": False}}
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        for field in ("quantity", "fat", "snf"):
+            if field in attrs and attrs[field] < 0:
+                raise serializers.ValidationError({field: "Cannot be negative."})
+        if "quantity" in attrs and attrs["quantity"] <= 0:
+            raise serializers.ValidationError({"quantity": "Quantity must be more than zero."})
+        return attrs
 
 
 class ProductSerializer(TenantModelSerializer):
@@ -139,13 +158,116 @@ class VendorViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     queryset = Vendor.objects.all().order_by("name")
     serializer_class = VendorSerializer
 
+    def get_serializer(self, *args, **kwargs):
+        serializer = super().get_serializer(*args, **kwargs)
+        # Bank/UPI details are visible to owner, manager and accountant only.
+        if get_role(self.request.user) not in FULL_ACCESS_ROLES | {"accountant"}:
+            fields = getattr(serializer, "child", serializer).fields
+            for key in ("bank_account", "bank_ifsc", "upi_id", "opening_balance"):
+                fields.pop(key, None)
+        return serializer
+
+    @action(detail=True, methods=["get"])
+    def statement(self, request, pk=None):
+        if get_role(request.user) not in FULL_ACCESS_ROLES | {"accountant"}:
+            return Response({"error": "Not allowed."}, status=403)
+        vendor = self.get_object()
+        try:
+            end = date.fromisoformat(request.query_params.get("to") or date.today().isoformat())
+            start = date.fromisoformat(request.query_params.get("from") or end.replace(day=1).isoformat())
+        except ValueError:
+            return Response({"error": "Use date format YYYY-MM-DD."}, status=400)
+        data = procurement.statement(vendor, start, end)
+        data["balance"] = str(procurement.vendor_balance(vendor))
+        return Response(data)
+
+
+BACKDATE_DAYS = 1  # staff without full access can enter today's and yesterday's records only
+
+
+def check_backdate(request, day):
+    if get_role(request.user) in FULL_ACCESS_ROLES:
+        return
+    if day < date.today() - timedelta(days=BACKDATE_DAYS):
+        raise serializers.ValidationError({"date": "Backdated entries need the owner or a manager."})
+
 
 class CollectionRecordViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     permission_classes = [RolePermission]
     read_roles = {"accountant", "collection"}
     write_roles = {"collection"}
-    queryset = CollectionRecord.objects.select_related("vendor").all().order_by("-date")
+    queryset = CollectionRecord.objects.select_related("vendor", "rate_rule").all().order_by("-date", "-id")
     serializer_class = CollectionRecordSerializer
+
+    def _quote(self, data, vendor):
+        manual = data.get("rate_per_litre")
+        dairy = request_dairy(self.request)
+        rule = procurement.find_rule(dairy, vendor, data.get("milk_type"), data.get("date"))
+        # Manual override only for owner/manager, or when no rate rule exists yet.
+        if rule and get_role(self.request.user) not in FULL_ACCESS_ROLES:
+            manual = None
+        return procurement.quote(
+            dairy, vendor, data.get("milk_type"), data.get("date"), data.get("quantity"),
+            data.get("fat"), data.get("snf"), data.get("result", "Passed"), manual,
+        )
+
+    def perform_create(self, serializer):
+        data = serializer.validated_data
+        data.pop("correction_reason", None)
+        check_backdate(self.request, data["date"])
+        q = self._quote(data, data["vendor"])
+        with transaction.atomic():
+            record = serializer.save(
+                dairy=request_dairy(self.request),
+                created_by=self.request.user if getattr(self.request.user, "pk", None) else None,
+            )
+            procurement.apply_quote(record, q)
+            record.save()
+            procurement.post_collection(record, self.request.user)
+
+    def perform_update(self, serializer):
+        record = serializer.instance
+        reason = (serializer.validated_data.pop("correction_reason", "") or "").strip()
+        if not reason:
+            raise serializers.ValidationError({"correction_reason": "Give a reason for changing a saved collection."})
+        tracked = ["quantity", "fat", "snf", "milk_type", "result", "rate_per_litre", "net_amount", "date", "shift"]
+        old = {field: str(getattr(record, field)) for field in tracked}
+        merged = {f: serializer.validated_data.get(f, getattr(record, f)) for f in
+                  ["milk_type", "date", "quantity", "fat", "snf", "result", "rate_per_litre"]}
+        if "rate_per_litre" not in serializer.validated_data and record.rate_source != "manual":
+            merged["rate_per_litre"] = None
+        check_backdate(self.request, merged["date"])
+        q = self._quote(merged, serializer.validated_data.get("vendor", record.vendor))
+        with transaction.atomic():
+            record = serializer.save()
+            procurement.apply_quote(record, q)
+            record.save()
+            procurement.post_correction(record, old, reason, self.request.user)
+
+    def destroy(self, request, *args, **kwargs):
+        if get_role(request.user) not in FULL_ACCESS_ROLES:
+            return Response({"error": "Only the owner or a manager can delete a collection."}, status=403)
+        reason = (request.query_params.get("reason") or request.data.get("reason") or "").strip()
+        if not reason:
+            return Response({"error": "Give a reason for deleting a collection."}, status=400)
+        procurement.remove_collection(self.get_object(), reason, request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=False, methods=["post"])
+    def quote(self, request):
+        """Preview rate and amounts before saving an intake."""
+        vendor = get_object_or_404(Vendor, pk=request.data.get("vendor"), dairy=request_dairy(request))
+        try:
+            day = date.fromisoformat(request.data.get("date") or date.today().isoformat())
+        except ValueError:
+            return Response({"error": "Use date format YYYY-MM-DD."}, status=400)
+        data = {**request.data, "date": day}
+        q = self._quote(data, vendor)
+        return Response({
+            "rate": str(q["rate"]), "gross": str(q["gross"]), "deduction": str(q["deduction"]),
+            "bonus": str(q["bonus"]), "net": str(q["net"]), "source": q["source"],
+            "rule": q["rule"].name if q["rule"] else None,
+        })
 
 
 class ProductViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
@@ -458,6 +580,103 @@ class PaymentViewSet(TenantViewSetMixin, mixins.CreateModelMixin, viewsets.ReadO
         except billing.BillingError as error:
             return Response({"error": str(error)}, status=400)
         return Response(PaymentSerializer(payment).data)
+
+
+class RateRuleSerializer(TenantModelSerializer):
+    vendor_name = serializers.CharField(source="vendor.name", read_only=True, default=None)
+
+    class Meta:
+        model = RateRule
+        fields = "__all__"
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        method = attrs.get("method", getattr(self.instance, "method", None))
+        slabs = attrs.get("slabs", getattr(self.instance, "slabs", []))
+        if method == RateRule.Method.SLAB:
+            if not isinstance(slabs, list) or not slabs:
+                raise serializers.ValidationError({"slabs": "Add at least one slab row."})
+            for row in slabs:
+                if not isinstance(row, dict) or "rate" not in row:
+                    raise serializers.ValidationError({"slabs": "Each slab needs fat_min, fat_max, snf_min and rate."})
+        end = attrs.get("effective_to")
+        start = attrs.get("effective_from", getattr(self.instance, "effective_from", None))
+        if end and start and end < start:
+            raise serializers.ValidationError({"effective_to": "Must be after effective from."})
+        return attrs
+
+
+class RateRuleViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
+    permission_classes = [RolePermission]
+    read_roles = {"accountant", "collection"}
+    write_roles = set()
+    queryset = RateRule.objects.select_related("vendor").order_by("-effective_from", "name")
+    serializer_class = RateRuleSerializer
+
+    def perform_create(self, serializer):
+        rule = serializer.save(dairy=request_dairy(self.request))
+        billing.audit(self.request.user, "rate_rule.create", rule, name=rule.name)
+
+    def perform_update(self, serializer):
+        old = RateRuleSerializer(serializer.instance).data
+        rule = serializer.save()
+        billing.audit(self.request.user, "rate_rule.update", rule, before=old)
+
+    def perform_destroy(self, instance):
+        # Keep rules that were used, so history stays explainable.
+        if CollectionRecord.objects.filter(rate_rule=instance).exists():
+            raise serializers.ValidationError("This rule was used for collections. Set an end date instead.")
+        instance.delete()
+
+
+class VendorPaymentSerializer(TenantModelSerializer):
+    vendor_name = serializers.CharField(source="vendor.name", read_only=True)
+
+    class Meta:
+        model = VendorPayment
+        fields = "__all__"
+        read_only_fields = ["status", "reverse_reason", "created_by", "created_at"]
+        extra_kwargs = {"date": {"required": False}}
+
+
+class VendorPaymentViewSet(TenantViewSetMixin, mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
+    permission_classes = [RolePermission]
+    read_roles = {"accountant"}
+    write_roles = {"accountant"}
+    queryset = VendorPayment.objects.select_related("vendor").order_by("-date", "-id")
+    serializer_class = VendorPaymentSerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        try:
+            payment = procurement.record_vendor_payment(
+                d["vendor"], d["amount"], d.get("method", "cash"), request.user,
+                kind=d.get("kind", "payment"), payment_date=d.get("date"), reference=d.get("reference", ""),
+                note=d.get("note", ""), period_start=d.get("period_start"), period_end=d.get("period_end"),
+            )
+        except billing.BillingError as error:
+            return Response({"error": str(error)}, status=400)
+        return Response(VendorPaymentSerializer(payment).data, status=201)
+
+    @action(detail=True, methods=["post"])
+    def reverse(self, request, pk=None):
+        try:
+            payment = procurement.reverse_vendor_payment(
+                self.get_object(), (request.data.get("reason") or "").strip(), request.user)
+        except billing.BillingError as error:
+            return Response({"error": str(error)}, status=400)
+        return Response(VendorPaymentSerializer(payment).data)
+
+
+@api_view(["GET"])
+@permission_classes([RolePermission])
+def vendor_payables(request):
+    return Response(procurement.payables(request_dairy(request)))
+
+
+vendor_payables.cls.read_roles = {"accountant"}
 
 
 class AuditLogSerializer(TenantModelSerializer):

@@ -12,6 +12,9 @@ from .views import (
     TeamMemberViewSet,
     VendorViewSet,
     AuditLogViewSet,
+    RateRuleViewSet,
+    VendorPaymentViewSet,
+    vendor_payables,
     InvoiceViewSet,
     PaymentViewSet,
     SubscriptionViewSet,
@@ -44,6 +47,8 @@ router.register("subscriptions", SubscriptionViewSet)
 router.register("invoices", InvoiceViewSet)
 router.register("payments", PaymentViewSet)
 router.register("audit-logs", AuditLogViewSet)
+router.register("rate-rules", RateRuleViewSet)
+router.register("vendor-payments", VendorPaymentViewSet)
 
 urlpatterns = [
     path("", api_home, name="api-home"),
@@ -57,5 +62,6 @@ urlpatterns = [
     path("dairy/", dairy_settings, name="dairy-settings"),
     path("dairies/public/", public_dairies, name="public-dairies"),
     path("reports/ageing/", outstanding_ageing, name="report-ageing"),
+    path("reports/vendor-payables/", vendor_payables, name="report-vendor-payables"),
     path("", include(router.urls)),
 ]

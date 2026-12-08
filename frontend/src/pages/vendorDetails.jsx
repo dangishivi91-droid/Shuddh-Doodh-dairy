@@ -56,7 +56,7 @@ export default function Vendor({ onBack }) {
     group.quantity += quantity;
     group.fat += Number(item.fat) * quantity;
     group.snf += Number(item.snf) * quantity;
-    group.value += quantity * Number(item.rate_per_litre);
+    group.value += Number(item.net_amount ?? quantity * Number(item.rate_per_litre));
     monthGroups.set(key, group);
   });
   const monthlyRows = [...monthGroups.entries()].sort(([a], [b]) => b.localeCompare(a));
@@ -81,12 +81,12 @@ export default function Vendor({ onBack }) {
   function content() {
     switch (section) {
       case "Daily collection":
-        return <DataTable headers={["Date", "Shift", "Quantity", "Fat", "SNF", "Amount"]} rows={collections.slice().sort((a, b) => b.date.localeCompare(a.date)).map((item) => [formatDate(item.date), item.shift, `${item.quantity} L`, `${item.fat}%`, `${item.snf}%`, formatCurrency(Number(item.quantity) * Number(item.rate_per_litre))])} />;
+        return <DataTable headers={["Date", "Shift", "Quantity", "Fat", "SNF", "Amount"]} rows={collections.slice().sort((a, b) => b.date.localeCompare(a.date)).map((item) => [formatDate(item.date), item.shift, `${item.quantity} L`, `${item.fat}%`, `${item.snf}%`, formatCurrency(Number(item.net_amount ?? Number(item.quantity) * Number(item.rate_per_litre)))])} />;
       case "Monthly collection":
         return <DataTable headers={["Month", "Quantity", "Avg. fat", "Avg. SNF", "Amount"]} rows={monthlyRows.map(([key, group]) => [new Date(`${key}-01T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" }), `${group.quantity.toFixed(2)} L`, `${(group.quantity ? group.fat / group.quantity : 0).toFixed(1)}%`, `${(group.quantity ? group.snf / group.quantity : 0).toFixed(1)}%`, formatCurrency(group.value)])} />;
       case "Vendor statement": {
         const entries = [
-          ...collections.map((item) => ({ date: item.date, description: "Milk collection", credit: Number(item.quantity) * Number(item.rate_per_litre), debit: 0 })),
+          ...collections.map((item) => ({ date: item.date, description: "Milk collection", credit: Number(item.net_amount ?? Number(item.quantity) * Number(item.rate_per_litre)), debit: 0 })),
           ...vendorTransactions.map((item) => ({
             date: item.date,
             description: item.transaction_type,

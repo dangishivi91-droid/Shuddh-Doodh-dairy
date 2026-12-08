@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 
 import jwt
@@ -197,7 +197,7 @@ class RolePermissionTests(APITestCase):
         vendor = Vendor.objects.create(dairy=test_dairy(), name="Supplier")
 
         created = self.client.post("/api/collections/", {
-            "vendor": vendor.id, "date": "2026-12-04", "shift": "Morning",
+            "vendor": vendor.id, "date": date.today().isoformat(), "shift": "Morning",
             "milk_type": "Cow milk", "quantity": "10", "fat": "4", "snf": "8.5",
             "temperature": "4"}, format="json")
 

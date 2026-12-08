@@ -12,6 +12,7 @@ const navigation = [
   { label: "Sales", path: "/sales", icon: "↗" },
   { label: "Finance", path: "/finance", icon: "₹" },
   { label: "Collection", path: "/collection", icon: "◉" },
+  { label: "Procurement", path: "/procurement", icon: "⚖" },
   { label: "Inventory", path: "/inventory", icon: "▤" },
   { label: "Manager", path: "/manager", icon: "♧" },
   { label: "Settings", path: "/settings", icon: "⚙" },

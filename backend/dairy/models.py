@@ -91,12 +91,84 @@ class Customer(models.Model):
 
 class Vendor(models.Model):
     dairy = dairy_fk(null=False)
+
+    class Category(models.TextChoices):
+        FARMER = "farmer", "Individual farmer"
+        SUPPLIER = "supplier", "Milk supplier"
+        CENTRE = "centre", "Collection centre"
+        BULK = "bulk", "Bulk supplier"
+        OTHER = "other", "Other"
+
+    class PaymentCycle(models.TextChoices):
+        DAILY = "daily", "Daily"
+        WEEKLY = "weekly", "Weekly"
+        FORTNIGHTLY = "fortnightly", "Fortnightly"
+        MONTHLY = "monthly", "Monthly"
+
     name = models.CharField(max_length=100)
     phone = models.CharField(max_length=20, blank=True)
+    whatsapp = models.CharField(max_length=20, blank=True)
     village = models.CharField(max_length=100, blank=True)
+    address = models.TextField(blank=True)
+    category = models.CharField(max_length=20, choices=Category.choices, default=Category.FARMER)
     milk_type = models.CharField(max_length=30, blank=True)
+    payment_cycle = models.CharField(
+        max_length=20, choices=PaymentCycle.choices, default=PaymentCycle.WEEKLY
+    )
+    bank_account = models.CharField(max_length=30, blank=True)
+    bank_ifsc = models.CharField(max_length=15, blank=True)
+    upi_id = models.CharField(max_length=60, blank=True)
+    opening_balance = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0,
+        help_text="Amount the dairy already owed this vendor when added.",
+    )
+    notes = models.TextField(blank=True)
     joined_on = models.DateField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
+
+    def __str__(self):
+        return self.name
+
+
+class RateRule(models.Model):
+    """How much the dairy pays per litre/kg for vendor milk.
+
+    The most specific active rule wins: vendor + milk type, then vendor,
+    then milk type, then the dairy-wide rule; the newest effective date wins.
+    """
+
+    class Method(models.TextChoices):
+        FIXED = "fixed", "Fixed rate per litre"
+        FAT = "fat", "Fat based (rate x fat %)"
+        FAT_SNF = "fat_snf", "Fat + SNF formula"
+        SLAB = "slab", "Slab chart"
+
+    dairy = dairy_fk(null=False)
+    name = models.CharField(max_length=100)
+    vendor = models.ForeignKey(
+        Vendor, null=True, blank=True, on_delete=models.CASCADE, related_name="rate_rules",
+        help_text="Empty = applies to all vendors.",
+    )
+    milk_type = models.CharField(max_length=30, blank=True, help_text="Empty = any milk type.")
+    method = models.CharField(max_length=10, choices=Method.choices, default=Method.FIXED)
+    fixed_rate = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    fat_rate = models.DecimalField(max_digits=10, decimal_places=3, default=0,
+                                   help_text="Rupees per 1% fat per litre.")
+    snf_rate = models.DecimalField(max_digits=10, decimal_places=3, default=0,
+                                   help_text="Rupees per 1% SNF per litre.")
+    # [{"fat_min": 3.0, "fat_max": 3.5, "snf_min": 8.0, "rate": 38}, ...]
+    slabs = models.JSONField(default=list, blank=True)
+    min_fat = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    min_snf = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    deduction_per_litre = models.DecimalField(
+        max_digits=8, decimal_places=2, default=0,
+        help_text="Cut per litre when fat or SNF is below the minimum.",
+    )
+    bonus_per_litre = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    effective_from = models.DateField()
+    effective_to = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.name
@@ -129,6 +201,22 @@ class CollectionRecord(models.Model):
     rate_per_litre = models.DecimalField(
         max_digits=10, decimal_places=2, default=0
     )
+    unit = models.CharField(max_length=5, choices=[("L", "Litre"), ("kg", "Kg")], default="L")
+    clr = models.DecimalField("CLR", max_digits=5, decimal_places=2, null=True, blank=True)
+    gross_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    deduction = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    bonus = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    net_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    rate_rule = models.ForeignKey(
+        RateRule, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        help_text="Rule used at the time of collection; later rule changes never recalculate this.",
+    )
+    rate_source = models.CharField(max_length=10, default="rule")  # rule / manual / none
+    remarks = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True, null=True)
 
     def __str__(self):
         return f"{self.vendor.name} - {self.date} - {self.quantity} L"
@@ -503,3 +591,61 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+
+class VendorPayment(models.Model):
+    class Kind(models.TextChoices):
+        PAYMENT = "payment", "Payment"
+        ADVANCE = "advance", "Advance"
+
+    class Status(models.TextChoices):
+        POSTED = "posted", "Posted"
+        REVERSED = "reversed", "Reversed"
+
+    dairy = dairy_fk(null=False)
+    vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT, related_name="payments")
+    date = models.DateField()
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.PAYMENT)
+    method = models.CharField(max_length=10, default="cash")  # cash / upi / bank / cheque
+    reference = models.CharField(max_length=100, blank=True)
+    period_start = models.DateField(null=True, blank=True)
+    period_end = models.DateField(null=True, blank=True)
+    note = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.POSTED)
+    reverse_reason = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class VendorLedgerEntry(models.Model):
+    """Append-only vendor account. ``payable`` = dairy owes more, ``paid`` = dairy paid."""
+
+    class EntryType(models.TextChoices):
+        COLLECTION = "collection", "Milk collection"
+        CORRECTION = "correction", "Collection correction"
+        PAYMENT = "payment", "Payment"
+        ADVANCE = "advance", "Advance"
+        PAYMENT_REVERSAL = "payment_reversal", "Payment reversal"
+        ADJUSTMENT = "adjustment", "Adjustment"
+
+    dairy = dairy_fk(null=False)
+    vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT, related_name="ledger")
+    date = models.DateField()
+    entry_type = models.CharField(max_length=20, choices=EntryType.choices)
+    payable = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    paid = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    collection = models.ForeignKey(
+        CollectionRecord, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    payment = models.ForeignKey(
+        VendorPayment, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    note = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["date", "id"]

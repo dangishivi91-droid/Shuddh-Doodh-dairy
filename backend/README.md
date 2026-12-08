@@ -70,3 +70,12 @@ Each dairy is a `Dairy` record. Every customer, vendor, product, collection, del
 - Command line: `python manage.py create_dairy --name "Gokul Dairy"` then `python manage.py create_account --role owner --dairy gokul-dairy --name ... --phone ...`. A super admin is created with `--role superadmin` (no `--dairy`).
 
 A mobile number can belong to only one login, so the same person cannot be a customer of two dairies with one number yet.
+
+## Milk procurement, rate rules and vendor settlement
+
+- **Vendors** now have WhatsApp, category, payment cycle, bank/IFSC/UPI (visible to owner, manager and accountant only), opening balance and notes.
+- **Rate rules** (`/api/rate-rules/`, owner/manager edit): fixed rate, fat-based, fat + SNF formula or slab chart, with minimum fat/SNF, a per-litre cut below the minimum and a per-litre bonus, plus effective-from/to dates. The most specific rule wins (vendor + milk type → vendor → milk type → all), newest start date first.
+- **Collections** are priced when saved: rate, gross, deduction, bonus and net payable plus the rule used are stored on the record, so later rule changes never recalculate history. Rejected milk is recorded with ₹0. Only owner/manager can type a manual rate when a rule exists. `POST /api/collections/quote/` previews the amounts.
+- Editing a saved collection needs a `correction_reason`; the old values go to the audit log and only the difference is posted to the vendor ledger. Deleting needs owner/manager and a `?reason=`. Staff without full access cannot enter records older than yesterday.
+- **Vendor ledger and payments** (`/api/vendor-payments/`): payments and advances by cash/UPI/bank/cheque, duplicate reference blocked, reversal with reason. `GET /api/vendors/{id}/statement/?from=&to=` gives opening/closing balance, every entry and quantity/fat/SNF summary; `GET /api/reports/vendor-payables/` lists what is owed to each vendor.
+- The **Procurement** page has a keyboard-first quick entry (Enter saves and jumps to the next vendor), rate rules, vendor payments and statements.
