@@ -22,7 +22,9 @@ const navigation = [
   { label: "Stock & production", path: "/stock", icon: "⚗" },
   { label: "Reports", path: "/reports", icon: "▥" },
   { label: "Manager", path: "/manager", icon: "♧" },
+  { label: "Staff logins", path: "/staff", icon: "♙" },
   { label: "Settings", path: "/settings", icon: "⚙" },
+  { label: "Password and devices", path: "/security", icon: "⚿" },
 ];
 
 export default function AppSidebar({ user, onLogout }) {

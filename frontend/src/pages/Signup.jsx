@@ -7,7 +7,9 @@ import './Signup.css'
 
 export default function Signup() {
   const navigate = useNavigate()
-  const { signup, error: authError } = useAuth()
+  const { signup, requestOtp, error: authError } = useAuth()
+  const [codeSent, setCodeSent] = useState(false)
+  const [info, setInfo] = useState('')
 
   const [form, setForm] = useState({
     name: '',
@@ -17,6 +19,7 @@ export default function Signup() {
     password: '',
     confirm: '',
     dairy: '',
+    code: '',
   })
   const [dairies, setDairies] = useState([])
 
@@ -36,6 +39,7 @@ export default function Signup() {
       ...currentForm,
       [name]: value,
     }))
+    if (name === 'phone') setCodeSent(false)
   }
 
   const handleSubmit = async (event) => {
@@ -48,7 +52,15 @@ export default function Signup() {
     setLoading(true)
 
     try {
+      // First step: send a code to prove the mobile number is theirs.
+      if (!codeSent) {
+        const data = await requestOtp(form.phone.trim(), 'signup')
+        setCodeSent(true)
+        setInfo(data.message)
+        return
+      }
       await signup({
+        code: form.code.trim(),
         name: form.name.trim(),
         phone: form.phone.trim(),
         email: form.email.trim(),
@@ -79,6 +91,8 @@ export default function Signup() {
             {error || authError}
           </div>
         )}
+
+        {info && <p role="status">{info}</p>}
 
         <form className="auth-form" onSubmit={handleSubmit}>
           {dairies.length > 1 && (
@@ -174,12 +188,19 @@ export default function Signup() {
             />
           </div>
 
+          {codeSent && (
+            <div className="form-group">
+              <label htmlFor="signup-code"><T>6-digit code</T></label>
+              <input id="signup-code" name="code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={form.code} onChange={handleChange} autoComplete="one-time-code" required />
+            </div>
+          )}
+
           <button
             type="submit"
             className="auth-button"
             disabled={loading}
           >
-            {loading ? 'Creating account...' : 'Create Account'}
+            {loading ? 'Please wait...' : codeSent ? 'Create Account' : 'Send OTP'}
           </button>
         </form>
 

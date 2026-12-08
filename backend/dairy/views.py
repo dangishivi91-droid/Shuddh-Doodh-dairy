@@ -303,6 +303,9 @@ class DeliveryViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         qs = super().get_queryset()
         params = self.request.query_params
+        profile = getattr(self.request.user, "profile", None)
+        if profile and profile.role == "delivery" and profile.assigned_routes:
+            qs = qs.filter(route__in=profile.assigned_routes)
         if params.get("date"):
             try:
                 qs = qs.filter(date=date.fromisoformat(params["date"]))

@@ -109,7 +109,7 @@ INSTALLED_APPS = [
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'dairy.authentication.ClerkJWTAuthentication',
-        'rest_framework.authentication.TokenAuthentication',
+        'dairy.sessions.SessionTokenAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
@@ -119,6 +119,12 @@ REST_FRAMEWORK = {
         'auth': os.environ.get('DJANGO_AUTH_THROTTLE_RATE', '10/min'),
     },
 }
+# A login ends after this many unused days, and always after the maximum.
+SESSION_IDLE_DAYS = _env_int("DJANGO_SESSION_IDLE_DAYS", 14)
+SESSION_MAX_DAYS = _env_int("DJANGO_SESSION_MAX_DAYS", 90)
+# "console" prints OTP codes in the server log (local testing only).
+OTP_BACKEND = os.environ.get("DJANGO_OTP_BACKEND", "console" if DEBUG else "")
+
 CLERK_ISSUER = os.environ.get("CLERK_ISSUER", "").rstrip("/")
 CLERK_JWKS_URL = os.environ.get("CLERK_JWKS_URL", "")
 CLERK_ALLOWED_USER_IDS = {

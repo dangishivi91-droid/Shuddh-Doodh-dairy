@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Dairy(models.Model):
@@ -475,6 +476,10 @@ class UserProfile(models.Model):
         related_name="account",
     )
     preferred_language = models.CharField(max_length=10, default="en")
+    # Actions this person may not do, e.g. "billing.void". Owners are never restricted.
+    denied_actions = models.JSONField(default=list, blank=True)
+    # Delivery staff see only these routes; empty = all routes.
+    assigned_routes = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -955,3 +960,24 @@ class PaymentReminder(models.Model):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     sent_on = models.DateField()
     channel = models.CharField(max_length=10, default="in_app")  # in_app / no_login
+
+
+class AuthSession(models.Model):
+    """One signed-in device."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="auth_sessions")
+    key_hash = models.CharField(max_length=64, unique=True)
+    device = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    last_seen = models.DateTimeField(default=timezone.now)
+
+
+class OtpCode(models.Model):
+    phone = models.CharField(max_length=15, db_index=True)
+    purpose = models.CharField(max_length=10)
+    code_hash = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    used = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+

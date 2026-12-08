@@ -27,6 +27,7 @@ export const ROLE_PAGES = {
 };
 
 export function canOpen(role, path) {
+  if (path === '/security') return Boolean(role);
   if (role === 'owner' || role === 'manager') return path !== '/my' && path !== '/platform';
   return (ROLE_PAGES[role] || []).includes(path);
 }
@@ -114,6 +115,18 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const otpLogin = async ({ phone, code }) => {
+    setError('');
+    return save(await postJson('auth/otp/login', { phone, code }));
+  };
+
+  const requestOtp = (phone, purpose) => postJson('auth/otp/request', { phone, purpose });
+
+  const resetPassword = (data) => postJson('auth/password/reset', data);
+
+  // After a password change the server issues a new session key.
+  const replaceToken = (token) => localStorage.setItem(STORAGE_KEY, JSON.stringify({ token }));
+
   const logout = async () => {
     const token = getStoredToken();
     clear();
@@ -128,6 +141,10 @@ export function AuthProvider({ children }) {
     error,
     signup,
     login,
+    otpLogin,
+    requestOtp,
+    resetPassword,
+    replaceToken,
     logout,
     isAuthenticated: !!user,
   };

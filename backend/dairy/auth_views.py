@@ -7,18 +7,17 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from rest_framework import status
-from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
-from . import billing
+from . import billing, otp, sessions
 from .models import (
-    Customer, Dairy, Delivery, FinanceTransaction, Invoice, Payment, Subscription, UserProfile,
+    AuthSession, Customer, Dairy, Delivery, FinanceTransaction, Invoice, Payment, Subscription, UserProfile,
 )
 from .tenancy import request_dairy
-from .permissions import IsOwnerOrManager, get_role
+from .permissions import ALL_PERMISSIONS, IsOwnerOrManager, get_role
 
 STAFF_ROLE_CHOICES = {
     UserProfile.Role.MANAGER,
@@ -30,6 +29,10 @@ STAFF_ROLE_CHOICES = {
 
 class AuthThrottle(AnonRateThrottle):
     """Limits login/sign-up attempts per IP address."""
+    scope = "auth"
+
+
+class OtpThrottle(AnonRateThrottle):
     scope = "auth"
 
 
@@ -52,6 +55,8 @@ def serialize_user(user):
         "customer_id": profile.customer_id if profile else None,
         "vendor_id": profile.vendor_id if profile else None,
         "preferred_language": profile.preferred_language if profile else "en",
+        "denied_actions": (profile.denied_actions or []) if profile else [],
+        "assigned_routes": (profile.assigned_routes or []) if profile else [],
         "dairy": (
             {"id": profile.dairy.id, "name": profile.dairy.name, "slug": profile.dairy.slug,
              "default_language": profile.dairy.default_language}
@@ -97,20 +102,24 @@ def register(request):
     message = _password_errors(password)
     if message:
         return Response({"error": message}, status=400)
+    # The number must be proved with the code sent to it.
+    if not otp.verify(phone, "signup", request.data.get("code") or ""):
+        return Response({"error": "Wrong or expired code. Ask for a new one."}, status=400)
 
     with transaction.atomic():
         user = User.objects.create_user(
             username=phone, password=password, email=email, first_name=name[:150]
         )
-        customer = Customer.objects.create(
+        # The number is proved, so an existing record with it is this person's own.
+        matches = list(Customer.objects.filter(dairy=dairy, phone=phone, account__isnull=True)[:2])
+        customer = matches[0] if len(matches) == 1 else Customer.objects.create(
             dairy=dairy, name=name, phone=phone, address=address, email=email
         )
         UserProfile.objects.create(
             user=user, dairy=dairy, phone=phone, role=UserProfile.Role.CUSTOMER, customer=customer
         )
-    token, _ = Token.objects.get_or_create(user=user)
     return Response(
-        {"token": token.key, "user": serialize_user(user)},
+        {"token": sessions.start(user, request), "user": serialize_user(user)},
         status=status.HTTP_201_CREATED,
     )
 
@@ -128,14 +137,75 @@ def login_view(request):
     if not user:
         return Response({"error": "Wrong mobile number or password."}, status=401)
 
-    token, _ = Token.objects.get_or_create(user=user)
-    return Response({"token": token.key, "user": serialize_user(user)})
+    return Response({"token": sessions.start(user, request), "user": serialize_user(user)})
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([OtpThrottle])
+def otp_request(request):
+    phone = normalise_phone(request.data.get("phone"))
+    purpose = request.data.get("purpose") or "login"
+    if len(phone) != 10 or purpose not in otp.PURPOSES:
+        return Response({"error": "Enter a valid 10-digit mobile number."}, status=400)
+    registered = User.objects.filter(username=phone, is_active=True).exists()
+    try:
+        otp.request_code(phone, purpose, send=(not registered) if purpose == "signup" else registered)
+    except otp.OtpError as error:
+        return Response({"error": str(error)}, status=error.status)
+    return Response({"message": "If this number can use this, a 6-digit code has been sent to it."})
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([AuthThrottle])
+def otp_login(request):
+    phone = normalise_phone(request.data.get("phone"))
+    user = User.objects.filter(username=phone, is_active=True).first()
+    if not otp.verify(phone, "login", request.data.get("code") or "") or user is None:
+        return Response({"error": "Wrong or expired code."}, status=401)
+    return Response({"token": sessions.start(user, request), "user": serialize_user(user)})
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([AuthThrottle])
+def password_reset(request):
+    phone = normalise_phone(request.data.get("phone"))
+    new = request.data.get("new_password") or ""
+    user = User.objects.filter(username=phone, is_active=True).first()
+    message = _password_errors(new, user)
+    if message:
+        return Response({"error": message}, status=400)
+    if not otp.verify(phone, "reset", request.data.get("code") or "") or user is None:
+        return Response({"error": "Wrong or expired code."}, status=400)
+    user.set_password(new)
+    user.save(update_fields=["password"])
+    sessions.end_all(user)
+    return Response({"message": "Password changed. Please sign in."})
+
+
+@api_view(["GET", "DELETE"])
+@permission_classes([IsAuthenticated])
+def my_sessions(request):
+    """List signed-in devices; DELETE signs out all the other ones."""
+    rows = AuthSession.objects.filter(user=request.user).order_by("-last_seen")
+    current = getattr(request.auth, "pk", None)
+    if request.method == "DELETE":
+        rows.exclude(pk=current).delete()
+        return Response({"message": "Signed out on other devices."})
+    return Response([
+        {"id": s.id, "device": s.device, "signed_in": s.created_at, "last_used": s.last_seen,
+         "current": s.id == current}
+        for s in rows if not sessions.is_expired(s)
+    ])
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def logout_view(request):
-    Token.objects.filter(user=request.user).delete()
+    if isinstance(request.auth, AuthSession):
+        request.auth.delete()
     return Response({"message": "Logged out."})
 
 
@@ -166,9 +236,8 @@ def change_password(request):
         return Response({"error": message}, status=400)
     user.set_password(new)
     user.save()
-    Token.objects.filter(user=user).delete()
-    token = Token.objects.create(user=user)
-    return Response({"token": token.key})
+    sessions.end_all(user)
+    return Response({"token": sessions.start(user, request)})
 
 
 @api_view(["GET", "POST"])
@@ -200,8 +269,52 @@ def staff_accounts(request):
         return Response({"error": message}, status=400)
     with transaction.atomic():
         user = User.objects.create_user(username=phone, password=password, first_name=name[:150])
-        UserProfile.objects.create(user=user, dairy=request_dairy(request), phone=phone, role=role)
+        profile = UserProfile.objects.create(user=user, dairy=request_dairy(request), phone=phone, role=role)
+        billing.audit(request.user, "staff.create", profile, role=role)
     return Response(serialize_user(user), status=201)
+
+
+@api_view(["PATCH"])
+@permission_classes([IsAuthenticated, IsOwnerOrManager])
+def staff_account(request, pk):
+    """Switch a staff login on/off or set a new password for it."""
+    profile = UserProfile.objects.select_related("user").filter(
+        user_id=pk, dairy=request_dairy(request), role__in=STAFF_ROLE_CHOICES).first()
+    if profile is None:
+        return Response({"error": "Staff login not found."}, status=404)
+    if profile.role == UserProfile.Role.MANAGER and get_role(request.user) != "owner":
+        return Response({"error": "Only the owner can change managers."}, status=403)
+    user = profile.user
+    password = request.data.get("password")
+    if password:
+        message = _password_errors(password, user)
+        if message:
+            return Response({"error": message}, status=400)
+        user.set_password(password)
+    if "is_active" in request.data:
+        user.is_active = str(request.data["is_active"]).lower() in {"1", "true"}
+    user.save()
+    changed = []
+    if "denied_actions" in request.data:
+        denied = request.data["denied_actions"]
+        if not isinstance(denied, list) or not set(map(str, denied)) <= set(ALL_PERMISSIONS):
+            return Response({"error": "Unknown permission."}, status=400)
+        profile.denied_actions = sorted(set(denied))
+        changed.append("denied_actions")
+    if "assigned_routes" in request.data:
+        routes = request.data["assigned_routes"]
+        if not isinstance(routes, list):
+            return Response({"error": "Routes must be a list."}, status=400)
+        profile.assigned_routes = [str(r).strip()[:100] for r in routes if str(r).strip()]
+        changed.append("assigned_routes")
+    if changed:
+        profile.save(update_fields=changed)
+        billing.audit(request.user, "staff.permissions", profile,
+                      denied=profile.denied_actions, routes=profile.assigned_routes)
+    if password or not user.is_active:
+        sessions.end_all(user)
+    billing.audit(request.user, "staff.update", profile, active=user.is_active, password_reset=bool(password))
+    return Response(serialize_user(user) | {"is_active": user.is_active})
 
 
 @api_view(["GET"])

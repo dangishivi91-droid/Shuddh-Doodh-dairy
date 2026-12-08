@@ -19,6 +19,8 @@ import StockProduction from './pages/StockProduction'
 import Accounts from './pages/Accounts'
 import Requests from './pages/Requests'
 import Reports from './pages/Reports'
+import Security from './pages/Security'
+import Staff from './pages/Staff'
 import VendorPortal from './pages/VendorPortal'
 import InstallPrompt from './Components/InstallPrompt'
 import './Components/InstallPrompt.css'
@@ -90,6 +92,7 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route path="/my" element={<SelfService />} />
             <Route path="/platform" element={<Platform />} />
+            <Route path="/security" element={<Security />} />
             <Route element={<AppLayout />}>
               <Route path="/home" element={<Home />} />
               <Route path="/inventory" element={<Inventory />} />
@@ -104,6 +107,7 @@ export default function App() {
               <Route path="/accounts" element={<Accounts />} />
               <Route path="/requests" element={<Requests />} />
               <Route path="/reports" element={<Reports />} />
+              <Route path="/staff" element={<Staff />} />
 
               <Route
                 path="/manager"

@@ -139,7 +139,8 @@ class PhoneLoginTests(APITestCase):
     def login(self, phone, password=PASSWORD):
         return self.client.post("/api/auth/login/", {"phone": phone, "password": password}, format="json")
 
-    def test_customer_signup_creates_linked_customer_and_token(self):
+    @patch("dairy.otp.verify", return_value=True)
+    def test_customer_signup_creates_linked_customer_and_token(self, _verified):
         response = self.client.post("/api/auth/register/", {
             "name": "Sita Devi", "phone": "+91 98765 43211", "password": PASSWORD,
         }, format="json")
@@ -150,7 +151,8 @@ class PhoneLoginTests(APITestCase):
         self.assertEqual(profile.customer.name, "Sita Devi")
         self.assertTrue(response.data["token"])
 
-    def test_signup_rejects_duplicate_phone_and_weak_password(self):
+    @patch("dairy.otp.verify", return_value=True)
+    def test_signup_rejects_duplicate_phone_and_weak_password(self, _verified):
         make_account("9876543211", "customer")
         duplicate = self.client.post("/api/auth/register/", {
             "name": "X", "phone": "9876543211", "password": PASSWORD}, format="json")
@@ -278,7 +280,8 @@ class TenantIsolationTests(APITestCase):
         self.assertEqual(response.status_code, 403)
         self.assertIn("suspended", response.data["detail"])
 
-    def test_signup_requires_choosing_dairy_when_many(self):
+    @patch("dairy.otp.verify", return_value=True)
+    def test_signup_requires_choosing_dairy_when_many(self, _verified):
         self.client.force_authenticate(None)
         missing = self.client.post("/api/auth/register/", {
             "name": "X", "phone": "9876500001", "password": "Strong#Pass123"}, format="json")
