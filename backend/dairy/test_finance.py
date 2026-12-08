@@ -98,3 +98,19 @@ class FinanceTests(APITestCase):
         self.client.force_authenticate(self.owner)
         again = self.client.post("/api/daily-closing/", {**body, "counted": {}}, format="json")
         self.assertEqual(again.data["revision"], 2)
+
+    def test_every_report_runs_and_totals_match(self):
+        Delivery.objects.create(dairy=self.dairy, customer=self.customer, product=self.product, date=TODAY,
+                                quantity=Decimal("10"), rate=Decimal("60"), status="Delivered", route="R1")
+        self.client.force_authenticate(self.accountant)
+        self.spend()
+        keys = [r["key"] for r in self.client.get("/api/reports/list/").data]
+        self.assertGreater(len(keys), 15)
+        for key in keys:
+            response = self.client.get(f"/api/reports/run/{key}/?from={TODAY}&to={TODAY}")
+            self.assertEqual(response.status_code, 200, key)
+        sales = self.client.get(f"/api/reports/run/product-sales/?from={TODAY}&to={TODAY}").data
+        self.assertEqual(sales["totals"]["value"], "600.00")
+        self.assertEqual(self.client.get("/api/reports/run/nothing/").status_code, 404)
+        self.client.force_authenticate(self.driver)
+        self.assertEqual(self.client.get("/api/reports/run/expenses/").status_code, 403)

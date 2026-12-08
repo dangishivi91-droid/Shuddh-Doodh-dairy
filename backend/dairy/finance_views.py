@@ -5,7 +5,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
-from . import billing, finance
+from . import billing, finance, reports
 from .files import check_upload, download
 from .models import Account, DailyClosing, Expense, ExpenseCategory
 from .permissions import FULL_ACCESS_ROLES, RolePermission, get_role
@@ -208,3 +208,26 @@ def daily_closing(request):
 
 daily_closing.cls.read_roles = {"accountant"}
 daily_closing.cls.write_roles = {"accountant"}
+
+
+@api_view(["GET"])
+@permission_classes([RolePermission])
+def report_list(request):
+    return Response([{"key": k, "group": g, "name": n} for k, (g, n, _) in reports.REPORTS.items()])
+
+
+report_list.cls.read_roles = {"accountant"}
+
+
+@api_view(["GET"])
+@permission_classes([RolePermission])
+def report(request, key):
+    if key not in reports.REPORTS:
+        return Response({"error": "Unknown report."}, status=404)
+    start, end = _period(request)
+    if (end - start).days > 366:
+        return Response({"error": "Choose at most one year."}, status=400)
+    return Response(reports.REPORTS[key][2](request_dairy(request), start, end))
+
+
+report.cls.read_roles = {"accountant"}

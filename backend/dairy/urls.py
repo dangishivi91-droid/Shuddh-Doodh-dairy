@@ -33,6 +33,8 @@ from .finance_views import (
     daily_closing,
     dashboard_series,
     finance_overview,
+    report,
+    report_list,
 )
 from .portal import (
     PriceRuleViewSet,
@@ -97,6 +99,8 @@ urlpatterns = [
     path("daily-closing/", daily_closing, name="daily-closing"),
     path("reports/finance/", finance_overview, name="report-finance"),
     path("reports/series/", dashboard_series, name="report-series"),
+    path("reports/list/", report_list, name="report-list"),
+    path("reports/run/<slug:key>/", report, name="report-run"),
     path("reports/stock-summary/", stock_summary, name="report-stock-summary"),
     path("reports/vendor-payables/", vendor_payables, name="report-vendor-payables"),
     path("", include(router.urls)),

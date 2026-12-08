@@ -142,3 +142,9 @@ The **Stock & production** page (`/stock`) shows all of this.
 - Delivery sheet: stop order per customer, and changes made without network are
   queued on the device. A queued change is refused if someone else changed that
   delivery meanwhile.
+
+## Dashboard and reports
+
+The Reports page has charts and 18 reports (`/api/reports/list/`,
+`/api/reports/run/<key>/?from=&to=`) with period presets, search, sorting,
+pages, totals, CSV (opens in Excel) and print / save as PDF.

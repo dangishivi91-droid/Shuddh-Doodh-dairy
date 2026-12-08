@@ -58,3 +58,27 @@
     overflow: visible;
   }
 }
+
+.ops-sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ops-offpage {
+  display: none;
+}
+
+@media print {
+  .no-print,
+  .app-sidebar {
+    display: none !important;
+  }
+
+  .ops-offpage {
+    display: table-row;
+  }
+}

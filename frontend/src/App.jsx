@@ -18,6 +18,7 @@ import Procurement from './pages/Procurement'
 import StockProduction from './pages/StockProduction'
 import Accounts from './pages/Accounts'
 import Requests from './pages/Requests'
+import Reports from './pages/Reports'
 import VendorPortal from './pages/VendorPortal'
 import InstallPrompt from './Components/InstallPrompt'
 import './Components/InstallPrompt.css'
@@ -102,6 +103,7 @@ export default function App() {
               <Route path="/stock" element={<StockProduction />} />
               <Route path="/accounts" element={<Accounts />} />
               <Route path="/requests" element={<Requests />} />
+              <Route path="/reports" element={<Reports />} />
 
               <Route
                 path="/manager"
