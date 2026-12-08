@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useApi, useApiList } from "../api";
 import PartyTools from "../Components/PartyTools";
@@ -25,12 +25,26 @@ function formatDate(value) {
   return value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 }
 
+// Balance and entries come from the vendor ledger (accountant, manager and owner only).
+function useVendorLedger(id) {
+  const { request } = useApi();
+  const [state, setState] = useState({ id: null, balance: 0, rows: [], error: "" });
+  useEffect(() => {
+    if (!id) return undefined;
+    let active = true;
+    request(`vendors/${id}/statement?from=2000-01-01`)
+      .then((data) => { if (active) setState({ id, balance: data.balance, rows: data.rows, error: "" }); })
+      .catch((error) => { if (active) setState({ id, balance: 0, rows: [], error: error.message }); });
+    return () => { active = false; };
+  }, [request, id]);
+  return state.id === id ? state : { balance: 0, rows: [], error: "" };
+}
+
 export default function Vendor({ onBack }) {
   const [searchParams] = useSearchParams();
   const { request } = useApi();
   const { data: vendors, reload: reloadVendors, error: vendorsError } = useApiList("vendors");
   const { data: allCollections, error: collectionsError } = useApiList("collections");
-  const { data: transactions, error: transactionsError } = useApiList("transactions");
   const [section, setSection] = useState(sections[0]);
   const [selectedId, setSelectedId] = useState(searchParams.get("id") || "");
   const [formOpen, setFormOpen] = useState(searchParams.get("new") === "1");
@@ -38,13 +52,8 @@ export default function Vendor({ onBack }) {
   const [form, setForm] = useState({ name: "", phone: "", village: "", milk_type: "Cow milk" });
   const vendor = vendors.find((item) => String(item.id) === selectedId) || vendors[0];
   const collections = vendor ? allCollections.filter((item) => item.vendor === vendor.id) : [];
-  const vendorTransactions = vendor
-    ? transactions.filter((item) => item.party.toLowerCase() === vendor.name.toLowerCase())
-    : [];
-  const invoices = vendorTransactions.filter((item) => item.transaction_type === "Vendor bill");
-  const payments = vendorTransactions.filter((item) => item.transaction_type === "Vendor payment");
-  const payable = invoices.reduce((sum, item) => sum + Number(item.amount), 0)
-    - payments.reduce((sum, item) => sum + Number(item.amount), 0);
+  const ledger = useVendorLedger(vendor?.id);
+  const payable = Number(ledger.balance);
   const today = new Date().toLocaleDateString("en-CA");
   const month = today.slice(0, 7);
   const todayCollections = collections.filter((item) => item.date === today);
@@ -85,18 +94,8 @@ export default function Vendor({ onBack }) {
         return <DataTable headers={["Date", "Shift", "Quantity", "Fat", "SNF", "Amount"]} rows={collections.slice().sort((a, b) => b.date.localeCompare(a.date)).map((item) => [formatDate(item.date), item.shift, `${item.quantity} L`, `${item.fat}%`, `${item.snf}%`, formatCurrency(Number(item.net_amount ?? Number(item.quantity) * Number(item.rate_per_litre)))])} />;
       case "Monthly collection":
         return <DataTable headers={["Month", "Quantity", "Avg. fat", "Avg. SNF", "Amount"]} rows={monthlyRows.map(([key, group]) => [new Date(`${key}-01T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" }), `${group.quantity.toFixed(2)} L`, `${(group.quantity ? group.fat / group.quantity : 0).toFixed(1)}%`, `${(group.quantity ? group.snf / group.quantity : 0).toFixed(1)}%`, formatCurrency(group.value)])} />;
-      case "Vendor statement": {
-        const entries = [
-          ...collections.map((item) => ({ date: item.date, description: "Milk collection", credit: Number(item.net_amount ?? Number(item.quantity) * Number(item.rate_per_litre)), debit: 0 })),
-          ...vendorTransactions.map((item) => ({
-            date: item.date,
-            description: item.transaction_type,
-            credit: item.transaction_type === "Vendor payment" ? Number(item.amount) : 0,
-            debit: item.transaction_type === "Vendor bill" ? Number(item.amount) : 0,
-          })),
-        ].sort((a, b) => b.date.localeCompare(a.date));
-        return <DataTable headers={["Date", "Description", "Credit", "Debit", "Balance"]} rows={entries.map((item) => [formatDate(item.date), item.description, item.credit ? formatCurrency(item.credit) : "—", item.debit ? formatCurrency(item.debit) : "—", "—"])} />;
-      }
+      case "Vendor statement":
+        return <DataTable headers={["Date", "Description", "Payable", "Paid", "Balance"]} rows={ledger.rows.slice().reverse().map((row) => [formatDate(row.date), row.description, formatCurrency(Number(row.payable)), formatCurrency(Number(row.paid)), formatCurrency(Number(row.balance))])} />;
       case "Payable / outstanding":
         return <DataTable headers={["Description", "Amount", "Due date", "Status"]} rows={[[ "Outstanding balance", formatCurrency(Math.max(0, payable)), "Not recorded", payable > 0 ? "Outstanding" : "Settled" ]]} />;
       case "Fat / SNF analysis":
@@ -118,7 +117,7 @@ export default function Vendor({ onBack }) {
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>{vendors.length > 0 && <select value={vendor ? String(vendor.id) : ""} onChange={(event) => setSelectedId(event.target.value)} aria-label="Select vendor">{vendors.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>}<button onClick={() => setFormOpen((open) => !open)}>{formOpen ? "Close" : "+ Add vendor"}</button>{onBack && <button onClick={onBack} style={{ border: "1px solid #dce5d9", background: "#fff", color: "#45674a", borderRadius: 6, padding: "7px 11px", fontSize: 11, cursor: "pointer" }}>← Dashboard</button>}<span className="vendor-status">{vendor?.is_active ? "Active vendor" : "Inactive vendor"}</span></div>
       </header>
 
-      {(vendorsError || collectionsError || transactionsError) && <p role="alert">{vendorsError || collectionsError || transactionsError}</p>}
+      {(vendorsError || collectionsError || ledger.error) && <p role="alert">{vendorsError || collectionsError || ledger.error}</p>}
       {formOpen && <form onSubmit={addVendor} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 10, padding: 14, marginBottom: 14, background: "#fff", borderRadius: 8 }}><label>Name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} maxLength={100} required /></label><label>Phone<input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} maxLength={20} /></label><label>Village<input value={form.village} onChange={(event) => setForm({ ...form, village: event.target.value })} maxLength={100} /></label><label>Milk type<select value={form.milk_type} onChange={(event) => setForm({ ...form, milk_type: event.target.value })}><option>Cow milk</option><option>Buffalo milk</option></select></label><button type="submit">Save vendor</button></form>}
       {vendor ? <section className="vendor-profile">
         <div className="vendor-avatar">{vendor.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("")}</div>

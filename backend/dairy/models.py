@@ -918,3 +918,31 @@ class PartyDocument(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class StockLocation(models.Model):
+    """A branch or store other than the main location."""
+
+    dairy = dairy_fk(null=False)
+    name = models.CharField(max_length=80)
+    is_active = models.BooleanField(default=True)
+
+    def __str__(self):
+        return self.name
+
+
+class StockTransfer(models.Model):
+    dairy = dairy_fk(null=False)
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="transfers")
+    # Empty location = main.
+    from_location = models.ForeignKey(StockLocation, null=True, blank=True, on_delete=models.PROTECT, related_name="sent")
+    to_location = models.ForeignKey(StockLocation, null=True, blank=True, on_delete=models.PROTECT, related_name="received")
+    quantity = models.DecimalField(max_digits=10, decimal_places=2)
+    date = models.DateField(blank=True)
+    note = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=10, default="posted")  # posted / reversed
+    reverse_reason = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)

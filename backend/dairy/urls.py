@@ -36,6 +36,7 @@ from .finance_views import (
     report,
     report_list,
 )
+from .branches import StockLocationViewSet, StockTransferViewSet, location_stock
 from .importing import PartyDocumentViewSet, import_csv
 from .portal import (
     PriceRuleViewSet,
@@ -76,6 +77,8 @@ router.register("production-batches", ProductionBatchViewSet)
 router.register("stock-counts", StockCountViewSet)
 router.register("expense-categories", ExpenseCategoryViewSet)
 router.register("expenses", ExpenseViewSet)
+router.register("stock-locations", StockLocationViewSet)
+router.register("stock-transfers", StockTransferViewSet)
 router.register("documents", PartyDocumentViewSet)
 router.register("price-rules", PriceRuleViewSet)
 router.register("service-requests", ServiceRequestViewSet)
@@ -104,6 +107,7 @@ urlpatterns = [
     path("reports/series/", dashboard_series, name="report-series"),
     path("reports/list/", report_list, name="report-list"),
     path("reports/run/<slug:key>/", report, name="report-run"),
+    path("reports/location-stock/", location_stock, name="report-location-stock"),
     path("reports/stock-summary/", stock_summary, name="report-stock-summary"),
     path("reports/vendor-payables/", vendor_payables, name="report-vendor-payables"),
     path("", include(router.urls)),

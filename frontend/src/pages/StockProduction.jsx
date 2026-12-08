@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useApi, useApiList } from "../api";
+import Branches from "../Components/Branches";
 import { useAuth } from "../context/AuthContext";
 import ExportCsv from "../Components/ExportCsv";
 import "./Ops.css";
@@ -8,6 +9,7 @@ const TABS = [
   { id: "summary", label: "Stock summary" },
   { id: "production", label: "Production batches" },
   { id: "counts", label: "Stock count" },
+  { id: "branches", label: "Branches" },
 ];
 
 const qty = (v) => Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -245,6 +247,7 @@ export default function StockProduction() {
         ))}
       </nav>
       {tab === "summary" && <Summary />}
+      {tab === "branches" && <Branches products={products} canEdit={full} />}
       {tab === "production" && <Production products={products} canEdit={full} />}
       {tab === "counts" && <Counts products={products} canApprove={full} />}
     </main>

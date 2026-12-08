@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useApi, useApiList } from "../api";
 import PartyTools from "../Components/PartyTools";
@@ -29,12 +29,32 @@ function initials(name = "") {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() || "").join("") || "C";
 }
 
+const NO_ACCOUNT = { balance: 0, advance: 0, rows: [], invoices: [], payments: [], error: "" };
+
+// Balance, ledger, bills and payments come from billing, the same figures the customer sees.
+function useCustomerAccount(id) {
+  const { request } = useApi();
+  const [state, setState] = useState({ id: null, ...NO_ACCOUNT });
+  useEffect(() => {
+    if (!id) return undefined;
+    let active = true;
+    Promise.all([
+      request(`customers/${id}/ledger`),
+      request(`invoices?customer=${id}`),
+      request(`payments?customer=${id}`),
+    ]).then(([ledger, invoices, payments]) => {
+      if (active) setState({ id, ...NO_ACCOUNT, ...ledger, invoices, payments });
+    }).catch((error) => { if (active) setState({ id, ...NO_ACCOUNT, error: error.message }); });
+    return () => { active = false; };
+  }, [request, id]);
+  return state.id === id ? state : NO_ACCOUNT;
+}
+
 export default function CustomerDetails() {
   const [searchParams] = useSearchParams();
   const { request } = useApi();
   const { data: customers, reload: reloadCustomers, error: customersError } = useApiList("customers");
   const { data: allDeliveries, error: deliveriesError } = useApiList("deliveries");
-  const { data: allTransactions, error: transactionsError } = useApiList("transactions");
   const { data: products, error: productsError } = useApiList("products");
   const [activeSection, setActiveSection] = useState(sections[0]);
   const [query, setQuery] = useState("");
@@ -46,13 +66,11 @@ export default function CustomerDetails() {
   const deliveries = customer
     ? allDeliveries.filter((item) => item.customer === customer.id).slice().sort((a, b) => b.date.localeCompare(a.date))
     : [];
-  const customerTransactions = customer
-    ? allTransactions.filter((item) => item.party.toLowerCase() === customer.name.toLowerCase())
-    : [];
-  const invoices = customerTransactions.filter((item) => item.transaction_type === "Sale invoice");
-  const receipts = customerTransactions.filter((item) => item.transaction_type === "Customer receipt");
-  const outstanding = invoices.reduce((sum, item) => sum + Number(item.amount), 0)
-    - receipts.reduce((sum, item) => sum + Number(item.amount), 0);
+  const account = useCustomerAccount(customer?.id);
+  const invoices = account.invoices.filter((item) => item.status !== "void");
+  const unpaid = invoices.filter((item) => Number(item.due) > 0);
+  const receipts = account.payments.filter((item) => item.status !== "reversed");
+  const outstanding = Number(account.balance);
   const thisMonth = new Date().toISOString().slice(0, 7);
   const thisMonthDeliveries = deliveries.filter((item) => item.date.startsWith(thisMonth));
   const monthlyQuantity = thisMonthDeliveries.reduce((sum, item) => sum + Number(item.quantity), 0);
@@ -89,7 +107,7 @@ export default function CustomerDetails() {
           const product = products.find((item) => item.id === delivery.product);
           const row = byMonth.get(month) || { quantity: 0, value: 0 };
           row.quantity += Number(delivery.quantity);
-          if (["Delivered", "Extra"].includes(delivery.status)) row.value += Number(delivery.quantity) * Number(product?.sale_rate || 0);
+          if (["Delivered", "Extra"].includes(delivery.status)) row.value += Number(delivery.quantity) * Number(delivery.rate || product?.sale_rate || 0);
           byMonth.set(month, row);
         });
         const rows = [...byMonth.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([month, values]) => [
@@ -100,13 +118,13 @@ export default function CustomerDetails() {
         return <Table headers={["Month", "Quantity consumed", "Total value"]} rows={rows} />;
       }
       case "Customer ledger":
-        return <Table headers={["Date", "Description", "Debit", "Credit"]} rows={customerTransactions.map((transaction) => [formatDate(transaction.date), transaction.transaction_type, transaction.transaction_type === "Sale invoice" ? formatCurrency(Number(transaction.amount)) : "—", transaction.transaction_type === "Customer receipt" ? formatCurrency(Number(transaction.amount)) : "—"])} />;
+        return <Table headers={["Date", "Description", "Debit", "Credit", "Balance"]} rows={account.rows.map((row) => [row.date ? formatDate(row.date) : "—", row.description, formatCurrency(Number(row.debit)), formatCurrency(Number(row.credit)), formatCurrency(Number(row.balance))])} />;
       case "Unpaid bills":
-        return <Table headers={["Invoice date", "Due date", "Amount", "Status"]} rows={invoices.map((invoice) => [formatDate(invoice.date), "Not recorded", formatCurrency(Number(invoice.amount)), <span className="cd-badge amber" key="status">{outstanding > 0 ? "Open" : "Recorded"}</span>])} />;
+        return <Table headers={["Bill", "Bill date", "Due date", "Amount", "Still due"]} rows={unpaid.map((bill) => [bill.number, formatDate(bill.invoice_date), formatDate(bill.due_date), formatCurrency(Number(bill.subtotal)), formatCurrency(Number(bill.due))])} />;
       case "Payment history":
-        return <Table headers={["Date", "Method", "Reference", "Amount"]} rows={receipts.map((payment) => [formatDate(payment.date), payment.method || "—", payment.note || "—", formatCurrency(Number(payment.amount))])} />;
+        return <Table headers={["Date", "Method", "Reference", "Amount"]} rows={receipts.map((payment) => [formatDate(payment.date), payment.method || "—", payment.reference || payment.note || "—", formatCurrency(Number(payment.amount))])} />;
       case "Outstanding ageing":
-        return <Table headers={["Ageing", "Amount outstanding", "Invoices"]} rows={[[ "Due-date ageing is not stored", formatCurrency(Math.max(0, outstanding)), invoices.length ]]} />;
+        return <Table headers={["Bill", "Due date", "Days overdue", "Still due"]} rows={unpaid.map((bill) => [bill.number, formatDate(bill.due_date), Math.max(0, Math.floor((new Date() - new Date(`${bill.due_date}T00:00:00`)) / 86400000)), formatCurrency(Number(bill.due))])} />;
       case "Inactive customers":
         return <><div className="cd-list-tools"><span>Inactive customer records</span><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search customers" aria-label="Search inactive customers" /></div><Table headers={["Customer", "Phone", "Last delivery", "Status"]} rows={filteredInactive.map((item) => [item.name, item.phone || "—", formatDate(allDeliveries.filter((delivery) => delivery.customer === item.id).sort((a, b) => b.date.localeCompare(a.date))[0]?.date), "Inactive"])} /></>;
       default:
@@ -118,7 +136,7 @@ export default function CustomerDetails() {
     <div className="cd-page">
       <style>{styles}</style>
       <header className="cd-header"><div><div className="cd-breadcrumb">Customers <span>/</span> Customer detail</div><h1>Customer detail</h1></div><div className="cd-header-actions" style={{ display: "flex", alignItems: "center", gap: 8 }}>{customers.length > 0 && <select className="cd-button" value={customer ? String(customer.id) : ""} onChange={(event) => setSelectedId(event.target.value)} aria-label="Select customer">{customers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>}<button className="cd-button" onClick={() => setFormOpen((open) => !open)}>{formOpen ? "Close" : "+ Add customer"}</button><button className="cd-button" onClick={() => window.print()}>Print</button></div></header>
-      {(customersError || deliveriesError || transactionsError || productsError) && <p role="alert">{customersError || deliveriesError || transactionsError || productsError}</p>}
+      {(customersError || deliveriesError || account.error || productsError) && <p role="alert">{customersError || deliveriesError || account.error || productsError}</p>}
       {formOpen && <form className="cd-create-form" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12, padding: 16, marginBottom: 14, background: "#fff", border: "1px solid #e7ece5", borderRadius: 8 }} onSubmit={addCustomer}><label style={{ display: "grid", gap: 5 }}>Name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} maxLength={100} required /></label><label style={{ display: "grid", gap: 5 }}>Phone<input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} maxLength={20} /></label><label style={{ display: "grid", gap: 5 }}>Address<input value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label><button className="cd-button" type="submit">Save customer</button></form>}
       {customer ? <section className="cd-profile"><div className="cd-avatar">{initials(customer.name)}</div><div className="cd-person"><h2>{customer.name}</h2><span>CUS-{String(customer.id).padStart(4, "0")}</span></div><span className="cd-active">{customer.is_active ? "Active" : "Inactive"}</span><div className="cd-profile-info"><span>Phone<strong>{customer.phone || "—"}</strong></span><span>Address<strong>{customer.address || "—"}</strong></span><span>Customer since<strong>{formatDate(customer.joined_on)}</strong></span></div></section> : <section className="cd-profile"><div className="cd-person"><h2>No customer records yet</h2><span>Add a customer to get started.</span></div></section>}
       <section className="cd-summary"><div><small>Outstanding balance</small><strong>{formatCurrency(Math.max(0, outstanding))}</strong></div><div><small>This month’s consumption</small><strong>{monthlyQuantity.toFixed(2)} units</strong></div><div><small>Last payment</small><strong>{latestPayment ? formatCurrency(Number(latestPayment.amount)) : "—"} <em>{latestPayment ? `· ${formatDate(latestPayment.date)}` : ""}</em></strong></div></section>
