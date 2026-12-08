@@ -1,9 +1,12 @@
+import tempfile
+import zipfile
 from datetime import date, timedelta
 from decimal import Decimal
 from io import StringIO
+from pathlib import Path
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 
 from . import billing
 from .models import (
@@ -60,3 +63,18 @@ class DailyJobsTests(TestCase):
         self.assertEqual(PaymentReminder.objects.count(), 1)
         run(later + timedelta(days=7), "--remind")
         self.assertEqual(PaymentReminder.objects.count(), 2)
+
+
+class BackupTests(TransactionTestCase):
+    def test_backup_restores_into_an_emptied_database(self):
+        dairy = test_dairy("backup-dairy")
+        Customer.objects.create(dairy=dairy, name="Geeta")
+        with tempfile.TemporaryDirectory() as folder:
+            out = StringIO()
+            call_command("backup_data", folder, stdout=out)
+            with zipfile.ZipFile(out.getvalue().strip()) as archive:
+                archive.extract("data.json", folder)
+            call_command("flush", verbosity=0, interactive=False)
+            self.assertEqual(Customer.objects.count(), 0)
+            call_command("loaddata", str(Path(folder) / "data.json"), verbosity=0)
+        self.assertEqual(Customer.objects.get().dairy.slug, "backup-dairy")

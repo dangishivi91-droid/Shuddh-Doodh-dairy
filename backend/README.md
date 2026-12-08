@@ -148,3 +148,11 @@ The **Stock & production** page (`/stock`) shows all of this.
 The Reports page has charts and 18 reports (`/api/reports/list/`,
 `/api/reports/run/<key>/?from=&to=`) with period presets, search, sorting,
 pages, totals, CSV (opens in Excel) and print / save as PDF.
+
+## Imports, branches, reminders and operations
+
+- Customer/vendor CSV import (`/api/imports/<customers|vendors>/`) previews first and skips duplicates.
+- Documents (`/api/documents/`) are private: owner, manager and accountant only.
+- Branch stock: `/api/stock-locations/`, `/api/stock-transfers/`; the total never changes on a transfer.
+- `run_daily_jobs`, `backup_data` and `import_legacy_finance` are described in `docs/DEPLOYMENT.md`.
+- Design notes are in `docs/`.
