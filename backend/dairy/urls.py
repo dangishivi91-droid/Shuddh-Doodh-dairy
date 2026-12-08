@@ -37,6 +37,7 @@ from .finance_views import (
     report_list,
 )
 from .branches import StockLocationViewSet, StockTransferViewSet, location_stock
+from .adjustments import CreditNoteViewSet
 from .reminders import PaymentReminderViewSet
 from .importing import PartyDocumentViewSet, import_csv
 from .portal import (
@@ -86,6 +87,7 @@ router.register("expenses", ExpenseViewSet)
 router.register("stock-locations", StockLocationViewSet)
 router.register("stock-transfers", StockTransferViewSet)
 router.register("payment-reminders", PaymentReminderViewSet)
+router.register("adjustments", CreditNoteViewSet)
 router.register("documents", PartyDocumentViewSet)
 router.register("price-rules", PriceRuleViewSet)
 router.register("service-requests", ServiceRequestViewSet)

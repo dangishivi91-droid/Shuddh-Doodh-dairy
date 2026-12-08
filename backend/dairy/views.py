@@ -40,6 +40,15 @@ class CustomerSerializer(TenantModelSerializer):
         model = Customer
         fields = "__all__"
 
+    def validate_discount_percent(self, value):
+        if not 0 <= value <= 100:
+            raise serializers.ValidationError("Discount must be between 0 and 100.")
+        request = self.context.get("request")
+        old = self.instance.discount_percent if self.instance else 0
+        if request and value != old and get_role(request.user) not in FULL_ACCESS_ROLES:
+            raise serializers.ValidationError("Only the owner or a manager can change a discount.")
+        return value
+
 
 class VendorSerializer(TenantModelSerializer):
     class Meta:
@@ -556,7 +565,7 @@ class InvoiceSerializer(TenantModelSerializer):
     def get_due(self, obj):
         if obj.status == Invoice.Status.VOID:
             return "0.00"
-        return str(billing.money(obj.subtotal - billing.invoice_paid(obj)))
+        return str(billing.invoice_due(obj))
 
 
 class InvoiceViewSet(TenantViewSetMixin, viewsets.ReadOnlyModelViewSet):

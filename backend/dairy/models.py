@@ -41,6 +41,12 @@ class Dairy(models.Model):
     def __str__(self):
         return self.name
 
+    tax_enabled = models.BooleanField(default=False, help_text="Add each product's tax % to bills.")
+    late_fee_amount = models.DecimalField(max_digits=8, decimal_places=2, default=0, help_text="0 = no late fee.")
+    late_fee_after_days = models.PositiveSmallIntegerField(default=7)
+    reminder_days_before = models.PositiveSmallIntegerField(default=0, help_text="0 = no early reminder.")
+    reminder_on_due_date = models.BooleanField(default=True)
+    reminder_repeat_days = models.PositiveSmallIntegerField(default=7, help_text="Overdue repeat; 0 = off.")
     request_cutoff_hour = models.PositiveSmallIntegerField(
         default=20, help_text="Customers may ask for tomorrow only before this hour today.")
 
@@ -92,6 +98,13 @@ class Customer(models.Model):
         help_text="Amount the customer already owed when added (negative = advance).",
     )
     joined_on = models.DateField(null=True, blank=True)
+    discount_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    billing_cycle = models.CharField(
+        max_length=12, default="monthly",
+        choices=[("weekly", "Weekly"), ("fortnightly", "Fortnightly"), ("monthly", "Monthly")])
+    preferred_payment_method = models.CharField(
+        max_length=10, blank=True,
+        choices=[("cash", "Cash"), ("upi", "UPI"), ("bank", "Bank transfer"), ("cheque", "Cheque")])
     is_active = models.BooleanField(default=True)
 
     def __str__(self):
@@ -560,7 +573,8 @@ class Invoice(models.Model):
 
 class InvoiceItem(models.Model):
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="items")
-    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    product = models.ForeignKey(Product, null=True, blank=True, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=10, default="item")  # item / discount / tax
     description = models.CharField(max_length=150, blank=True)
     quantity = models.DecimalField(max_digits=12, decimal_places=2)
     rate = models.DecimalField(max_digits=10, decimal_places=2)
@@ -960,6 +974,7 @@ class PaymentReminder(models.Model):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     sent_on = models.DateField()
     channel = models.CharField(max_length=10, default="in_app")  # in_app / no_login
+    stage = models.CharField(max_length=10, default="overdue")  # before / due / overdue
 
 
 class AuthSession(models.Model):
@@ -979,5 +994,28 @@ class OtpCode(models.Model):
     expires_at = models.DateTimeField()
     attempts = models.PositiveSmallIntegerField(default=0)
     used = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class Adjustment(models.Model):
+    """Credit note, extra charge, late fee or refund."""
+
+    KINDS = [("credit", "Credit note"), ("debit", "Extra charge"), ("late_fee", "Late fee"), ("refund", "Refund")]
+
+    dairy = dairy_fk(null=False)
+    number = models.CharField(max_length=20)
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="adjustments")
+    invoice = models.ForeignKey(Invoice, null=True, blank=True, on_delete=models.PROTECT, related_name="adjustments")
+    payment = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.PROTECT, related_name="refunds")
+    kind = models.CharField(max_length=10, choices=KINDS)
+    date = models.DateField(blank=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    method = models.CharField(max_length=10, blank=True)
+    reason = models.CharField(max_length=255)
+    status = models.CharField(max_length=10, default="posted")  # posted / reversed
+    reverse_reason = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 

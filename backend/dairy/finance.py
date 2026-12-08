@@ -16,7 +16,7 @@ from django.db.models import Count, Sum
 from . import inventory, procurement
 from .billing import BillingError, audit, customer_balance, money
 from .models import (
-    Account, CollectionRecord, Customer, DailyClosing, Delivery, Expense, Payment, StockCount,
+    Account, Adjustment, CollectionRecord, Customer, DailyClosing, Delivery, Expense, Payment, StockCount,
     VendorPayment,
 )
 
@@ -38,6 +38,8 @@ def money_flows(dairy, **date_filter):
         "received": _by_kind(Payment.objects.filter(dairy=dairy, status="posted", **date_filter)),
         "paid_vendors": _by_kind(VendorPayment.objects.filter(dairy=dairy, status="posted", **date_filter)),
         "expenses": _by_kind(Expense.objects.filter(dairy=dairy, status="posted", **date_filter)),
+        "refunds": _by_kind(Adjustment.objects.filter(
+            dairy=dairy, kind="refund", status="posted", **date_filter)),
     }
 
 
@@ -45,7 +47,8 @@ def account_balances(dairy, upto):
     opening = dict(Account.objects.filter(dairy=dairy).values_list("kind", "opening_balance"))
     flows = money_flows(dairy, date__lte=upto)
     return {
-        k: money(opening.get(k, ZERO) + flows["received"][k] - flows["paid_vendors"][k] - flows["expenses"][k])
+        k: money(opening.get(k, ZERO) + flows["received"][k] - flows["paid_vendors"][k] - flows["expenses"][k]
+                 - flows["refunds"][k])
         for k in KINDS
     }
 
@@ -73,14 +76,18 @@ def overview(dairy, start, end):
     expense_total = expenses.aggregate(s=Sum("amount"))["s"] or ZERO
     flows = money_flows(dairy, date__range=(start, end))
     cash_in = sum(flows["received"].values())
-    cash_out = sum(flows["paid_vendors"].values()) + sum(flows["expenses"].values())
+    cash_out = sum(sum(flows[name].values()) for name in ("paid_vendors", "expenses", "refunds"))
+    notes = Adjustment.objects.filter(dairy=dairy, status="posted", date__range=(start, end))
+    credits = notes.filter(kind="credit").aggregate(s=Sum("amount"))["s"] or ZERO
+    charges = notes.filter(kind__in=["debit", "late_fee"]).aggregate(s=Sum("amount"))["s"] or ZERO
     receivables = sum((max(customer_balance(c), ZERO) for c in Customer.objects.filter(dairy=dairy)), ZERO)
     payables = sum((max(Decimal(r["balance"]), ZERO) for r in procurement.payables(dairy)), ZERO)
     return {
         "from": start, "to": end,
         "sales": str(money(sales)), "procurement": str(money(procurement_cost)),
         "expenses": str(money(expense_total)),
-        "operating_margin": str(money(sales - procurement_cost - expense_total)),
+        "credit_notes": str(money(credits)), "other_charges": str(money(charges)),
+        "operating_margin": str(money(sales - credits + charges - procurement_cost - expense_total)),
         "margin_note": "Estimate: stock on hand and production cost are not valued.",
         "expense_by_category": by_category,
         "cash_in": str(money(cash_in)), "cash_out": str(money(cash_out)),
@@ -161,7 +168,7 @@ def changes_since(closing):
     changes = []
     for name, kinds in now["money"].items():
         for kind, value in kinds.items():
-            before = closing.snapshot["money"][name][kind]
+            before = closing.snapshot["money"].get(name, {}).get(kind, "0.00")
             if Decimal(before) != Decimal(value):
                 changes.append(f"{name.replace('_', ' ')} ({kind}): {before} → {value}")
     stock_before = {r["product_id"]: r["closing"] for r in closing.snapshot["stock"]}

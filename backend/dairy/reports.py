@@ -5,7 +5,7 @@ All figures come from posted records.
 from collections import defaultdict
 from decimal import Decimal
 
-from .billing import invoice_paid, money
+from .billing import invoice_due, money
 from .finance import sale_value
 from .models import (
     CollectionRecord, Customer, Delivery, Expense, Invoice, Payment, ProductionBatch,
@@ -137,7 +137,7 @@ def unpaid_bills(dairy, start, end):
     rows = []
     for inv in Invoice.objects.filter(dairy=dairy, status="posted", invoice_date__range=(start, end)) \
             .select_related("customer"):
-        due = money(inv.subtotal - invoice_paid(inv))
+        due = invoice_due(inv)
         if due > 0:
             rows.append({"number": inv.number, "customer": inv.customer.name, "phone": inv.customer.phone,
                          "due_date": inv.due_date.isoformat(), "amount": inv.subtotal, "due": due})

@@ -229,10 +229,13 @@ def create_invoice(customer, period_start, period_end, user=None, invoice_date=N
         previous_balance=previous_balance,
         created_by=user if getattr(user, "pk", None) else None,
     )
-    subtotal = ZERO
+    subtotal = tax = ZERO
+    keep = (Decimal("100") - customer.discount_percent) / Decimal("100")
     for (product_id, rate, extra), qty in grouped.items():
         amount = money(qty * rate)
         subtotal += amount
+        if dairy.tax_enabled:
+            tax += amount * keep * products[product_id].tax_percent / Decimal("100")
         InvoiceItem.objects.create(
             invoice=invoice,
             product=products[product_id],
@@ -241,6 +244,16 @@ def create_invoice(customer, period_start, period_end, user=None, invoice_date=N
             rate=rate,
             amount=amount,
         )
+    extras = []
+    if customer.discount_percent:
+        extras.append(("discount", f"Discount {customer.discount_percent}%",
+                       -money(subtotal * customer.discount_percent / Decimal("100"))))
+    if money(tax):
+        extras.append(("tax", "Tax", money(tax)))
+    for kind, description, amount in extras:
+        InvoiceItem.objects.create(invoice=invoice, kind=kind, description=description,
+                                   quantity=Decimal("1"), rate=amount, amount=amount)
+        subtotal += amount
     invoice.subtotal = money(subtotal)
     invoice.net_payable = money(previous_balance + subtotal)
     invoice.save(update_fields=["subtotal", "net_payable"])
@@ -280,6 +293,8 @@ def void_invoice(invoice, reason, user=None):
     invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
     if invoice.status == Invoice.Status.VOID:
         raise BillingError("This bill is already void.")
+    if invoice.adjustments.filter(status="posted").exists():
+        raise BillingError("Reverse the credit notes and late fees on this bill first.")
     # Money already applied to this bill goes back to being an advance.
     PaymentAllocation.objects.filter(invoice=invoice).delete()
     invoice.status = Invoice.Status.VOID
@@ -299,11 +314,22 @@ def invoice_paid(invoice):
     return money(invoice.allocations.aggregate(s=Sum("amount"))["s"] or ZERO)
 
 
+def invoice_credited(invoice):
+    rows = invoice.adjustments.filter(kind="credit", status="posted")
+    return money(rows.aggregate(s=Sum("amount"))["s"] or ZERO)
+
+
+def invoice_due(invoice):
+    """Still to be paid on a bill after payments and credit notes."""
+    return max(money(invoice.subtotal - invoice_paid(invoice) - invoice_credited(invoice)), money(ZERO))
+
+
 # ---------------------------------------------------------------- payments
 
 def _unallocated(payment):
     used = payment.allocations.aggregate(s=Sum("amount"))["s"] or ZERO
-    return money(payment.amount - used)
+    refunded = payment.refunds.filter(status="posted").aggregate(s=Sum("amount"))["s"] or ZERO
+    return money(payment.amount - used - refunded)
 
 
 def _allocate_unapplied_payments(customer):
@@ -312,7 +338,7 @@ def _allocate_unapplied_payments(customer):
         inv for inv in Invoice.objects.filter(
             customer=customer, status=Invoice.Status.POSTED
         ).order_by("invoice_date", "id")
-        if invoice_paid(inv) < inv.subtotal
+        if invoice_due(inv) > ZERO
     ]
     payments = Payment.objects.filter(customer=customer, status=Payment.Status.POSTED).order_by("date", "id")
     for payment in payments:
@@ -320,7 +346,7 @@ def _allocate_unapplied_payments(customer):
         for inv in open_invoices:
             if free <= ZERO:
                 break
-            due = inv.subtotal - invoice_paid(inv)
+            due = invoice_due(inv)
             if due <= ZERO:
                 continue
             take = min(due, free)
@@ -378,6 +404,8 @@ def reverse_payment(payment, reason, user=None):
     payment = Payment.objects.select_for_update().get(pk=payment.pk)
     if payment.status == Payment.Status.REVERSED:
         raise BillingError("This payment is already reversed.")
+    if payment.refunds.filter(status="posted").exists():
+        raise BillingError("Money from this payment was refunded. Reverse the refund first.")
     payment.allocations.all().delete()
     payment.status = Payment.Status.REVERSED
     payment.reverse_reason = reason
@@ -396,7 +424,10 @@ def unallocated_advance(customer):
     total = ZERO
     for payment in Payment.objects.filter(customer=customer, status=Payment.Status.POSTED):
         total += _unallocated(payment)
-    return money(total)
+    # Extra charges and late fees not covered by a bill use up the advance first.
+    charges = customer.adjustments.filter(kind__in=["debit", "late_fee"], status="posted")
+    total -= charges.aggregate(s=Sum("amount"))["s"] or ZERO
+    return money(max(total, ZERO))
 
 
 def ageing(dairy, today=None):
@@ -406,7 +437,7 @@ def ageing(dairy, today=None):
     for customer in Customer.objects.filter(dairy=dairy).order_by("name"):
         buckets = {"0_30": ZERO, "31_60": ZERO, "61_90": ZERO, "90_plus": ZERO}
         for inv in Invoice.objects.filter(customer=customer, status=Invoice.Status.POSTED):
-            due = inv.subtotal - invoice_paid(inv)
+            due = invoice_due(inv)
             if due <= ZERO:
                 continue
             days = (today - inv.invoice_date).days

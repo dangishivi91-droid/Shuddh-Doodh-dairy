@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 from django.core.management.base import BaseCommand
 
-from dairy import billing, reminders
+from dairy import adjustments, billing, reminders
 from dairy.models import Dairy
 
 
@@ -33,6 +33,9 @@ class Command(BaseCommand):
                     line += f", {len(bills)} bills"
                     for error in errors:
                         self.stderr.write(f"{dairy.slug}: {error}")
+                fees = adjustments.apply_late_fees(dairy, day)
+                if fees:
+                    line += f", {fees} late fees"
                 if options["remind"]:
                     line += f", {len(reminders.send_due(dairy, day))} reminders"
                 self.stdout.write(line)

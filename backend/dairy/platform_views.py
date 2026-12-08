@@ -20,7 +20,8 @@ from .tenancy import request_dairy
 SETTINGS_FIELDS = [
     "id", "name", "slug", "phone", "email", "address", "logo_url", "gst_number",
     "timezone", "currency", "default_language", "enabled_languages", "invoice_prefix",
-    "payment_due_days", "request_cutoff_hour", "plan", "subscription_ends_on", "is_active",
+    "payment_due_days", "request_cutoff_hour", "tax_enabled", "late_fee_amount", "late_fee_after_days",
+    "reminder_days_before", "reminder_on_due_date", "reminder_repeat_days", "plan", "subscription_ends_on", "is_active",
 ]
 
 

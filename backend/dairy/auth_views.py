@@ -355,7 +355,7 @@ def my_account(request):
         "invoices": [
             {"id": i.id, "number": i.number, "date": i.invoice_date,
              "period": f"{i.period_start} to {i.period_end}", "amount": str(i.subtotal),
-             "net_payable": str(i.net_payable), "due": str(billing.money(i.subtotal - billing.invoice_paid(i))),
+             "net_payable": str(i.net_payable), "due": str(billing.invoice_due(i)),
              "due_date": i.due_date}
             for i in invoices
         ],
