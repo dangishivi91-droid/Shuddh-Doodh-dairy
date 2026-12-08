@@ -8,7 +8,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from . import billing, procurement
+from . import billing, inventory, procurement
 from .models import (
     AuditLog,
     RateRule,
@@ -23,6 +23,8 @@ from .models import (
     Delivery,
     FinanceTransaction,
     Product,
+    ProductionBatch,
+    StockCount,
     StockMovement,
     Task,
     TeamMember,
@@ -105,6 +107,7 @@ class StockMovementSerializer(TenantModelSerializer):
     class Meta:
         model = StockMovement
         fields = "__all__"
+        read_only_fields = ["source", "collection", "delivery", "batch", "stock_count", "created_by", "created_at"]
 
 
 class FinanceTransactionSerializer(TenantModelSerializer):
@@ -224,6 +227,7 @@ class CollectionRecordViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
             procurement.apply_quote(record, q)
             record.save()
             procurement.post_collection(record, self.request.user)
+            inventory.sync_collection_stock(record, self.request.user)
 
     def perform_update(self, serializer):
         record = serializer.instance
@@ -243,6 +247,7 @@ class CollectionRecordViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
             procurement.apply_quote(record, q)
             record.save()
             procurement.post_correction(record, old, reason, self.request.user)
+            inventory.sync_collection_stock(record, self.request.user)
 
     def destroy(self, request, *args, **kwargs):
         if get_role(request.user) not in FULL_ACCESS_ROLES:
@@ -250,7 +255,10 @@ class CollectionRecordViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
         reason = (request.query_params.get("reason") or request.data.get("reason") or "").strip()
         if not reason:
             return Response({"error": "Give a reason for deleting a collection."}, status=400)
-        procurement.remove_collection(self.get_object(), reason, request.user)
+        record = self.get_object()
+        with transaction.atomic():
+            inventory.sync_collection_stock(record, request.user, deleted=True)
+            procurement.remove_collection(record, reason, request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=False, methods=["post"])
@@ -301,13 +309,27 @@ class DeliveryViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
             qs = qs.filter(customer_id=params["customer"])
         return qs
 
+    def perform_create(self, serializer):
+        check_backdate(self.request, serializer.validated_data["date"])
+        with transaction.atomic():
+            delivery = serializer.save(dairy=request_dairy(self.request))
+            inventory.sync_delivery_stock(delivery, self.request.user)
+
     def perform_update(self, serializer):
-        serializer.save(delivered_by=self.request.user if getattr(self.request.user, "pk", None) else None)
+        with transaction.atomic():
+            delivery = serializer.save(
+                delivered_by=self.request.user if getattr(self.request.user, "pk", None) else None)
+            inventory.sync_delivery_stock(delivery, self.request.user)
 
     def perform_destroy(self, instance):
         if instance.invoice_id:
             raise serializers.ValidationError("A billed delivery cannot be deleted.")
-        instance.delete()
+        with transaction.atomic():
+            instance.status = Delivery.Status.CANCELLED
+            inventory.sync_delivery_stock(instance, self.request.user)
+            billing.audit(self.request.user, "delivery.delete", instance, customer=instance.customer_id,
+                          quantity=instance.quantity)
+            instance.delete()
 
     @action(detail=False, methods=["post"])
     def generate(self, request):
@@ -327,19 +349,47 @@ class DeliveryViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
         new_status = request.data.get("status")
         if new_status not in Delivery.Status.values:
             return Response({"error": "Unknown status."}, status=400)
-        updated = self.get_queryset().filter(pk__in=ids, invoice__isnull=True).update(
-            status=new_status,
-            delivered_by=request.user if getattr(request.user, "pk", None) else None,
-        )
+        user = request.user if getattr(request.user, "pk", None) else None
+        updated = 0
+        with transaction.atomic():
+            for delivery in self.get_queryset().filter(pk__in=ids, invoice__isnull=True):
+                delivery.status = new_status
+                delivery.delivered_by = user
+                delivery.save(update_fields=["status", "delivered_by", "updated_at"])
+                inventory.sync_delivery_stock(delivery, user)
+                updated += 1
         return Response({"updated": updated})
 
 
-class StockMovementViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
+class StockMovementViewSet(TenantViewSetMixin, mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
+    """Stock movements are append-only. Fix mistakes with an Adjustment."""
+
     permission_classes = [RolePermission]
     read_roles = {"accountant"}
     write_roles = set()
-    queryset = StockMovement.objects.select_related("product").all().order_by("-date")
+    queryset = StockMovement.objects.select_related("product").all().order_by("-date", "-id")
     serializer_class = StockMovementSerializer
+
+    def perform_create(self, serializer):
+        data = serializer.validated_data
+        if data["movement_type"] != "Adjustment" and data["quantity"] <= 0:
+            raise serializers.ValidationError({"quantity": "Use a positive quantity. Only adjustments can be negative."})
+        if data["movement_type"] in ("Adjustment",) and not (data.get("note") or "").strip():
+            raise serializers.ValidationError({"note": "Give a reason for the adjustment."})
+        check_backdate(self.request, data["date"])
+        out = data["quantity"] if data["movement_type"] in inventory.OUT_TYPES else (
+            -data["quantity"] if data["movement_type"] == "Adjustment" and data["quantity"] < 0 else 0)
+        try:
+            if out:
+                inventory.check_stock(data["product"], out)
+        except billing.BillingError as error:
+            raise serializers.ValidationError({"quantity": str(error)})
+        movement = serializer.save(
+            dairy=request_dairy(self.request), source="manual",
+            created_by=self.request.user if getattr(self.request.user, "pk", None) else None,
+        )
+        billing.audit(self.request.user, "stock.manual", movement, type=movement.movement_type,
+                      quantity=movement.quantity, product=movement.product_id)
 
 
 class FinanceTransactionViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
@@ -701,6 +751,123 @@ def outstanding_ageing(request):
 
 
 outstanding_ageing.cls.read_roles = {"accountant"}
+
+
+class ProductionBatchSerializer(TenantModelSerializer):
+    input_product_name = serializers.CharField(source="input_product.name", read_only=True)
+    output_product_name = serializers.CharField(source="output_product.name", read_only=True)
+    input_unit = serializers.CharField(source="input_product.unit", read_only=True)
+    output_unit = serializers.CharField(source="output_product.unit", read_only=True)
+    operator_name = serializers.CharField(source="operator.username", read_only=True, default=None)
+    yield_ratio = serializers.DecimalField(max_digits=8, decimal_places=4, read_only=True)
+
+    class Meta:
+        model = ProductionBatch
+        fields = "__all__"
+        read_only_fields = ["operator", "created_at"]
+        extra_kwargs = {"batch_no": {"required": False, "allow_blank": True}, "date": {"required": False}}
+        validators = []
+
+
+class ProductionBatchViewSet(TenantViewSetMixin, mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
+    """Batches are posted once. A mistake is fixed with a stock adjustment, not by editing the batch."""
+
+    permission_classes = [RolePermission]
+    read_roles = {"accountant"}
+    write_roles = set()
+    queryset = ProductionBatch.objects.select_related("input_product", "output_product", "operator").order_by("-date", "-id")
+    serializer_class = ProductionBatchSerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = dict(serializer.validated_data)
+        if data.get("date"):
+            check_backdate(request, data["date"])
+        dairy = request_dairy(request)
+        if data.get("batch_no") and ProductionBatch.objects.filter(dairy=dairy, batch_no=data["batch_no"]).exists():
+            return Response({"batch_no": ["This batch number is already used."]}, status=400)
+        try:
+            batch = inventory.create_batch(dairy, request.user, **data)
+        except billing.BillingError as error:
+            return Response({"error": str(error)}, status=400)
+        return Response(self.get_serializer(batch).data, status=201)
+
+
+class StockCountSerializer(TenantModelSerializer):
+    product_name = serializers.CharField(source="product.name", read_only=True)
+    unit = serializers.CharField(source="product.unit", read_only=True)
+    counted_by_name = serializers.CharField(source="counted_by.username", read_only=True, default=None)
+    approved_by_name = serializers.CharField(source="approved_by.username", read_only=True, default=None)
+
+    class Meta:
+        model = StockCount
+        fields = "__all__"
+        read_only_fields = ["system_quantity", "variance", "status", "counted_by", "approved_by", "created_at"]
+        extra_kwargs = {"date": {"required": False}}
+
+
+class StockCountViewSet(TenantViewSetMixin, mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
+    """Anyone in stores can enter a count; only owner/manager can approve the difference."""
+
+    permission_classes = [RolePermission]
+    read_roles = {"accountant"}
+    write_roles = {"accountant"}
+    queryset = StockCount.objects.select_related("product", "counted_by", "approved_by").order_by("-date", "-id")
+    serializer_class = StockCountSerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        d = serializer.validated_data
+        if d["counted_quantity"] < 0:
+            return Response({"counted_quantity": ["Count cannot be negative."]}, status=400)
+        count = inventory.record_count(request_dairy(request), d["product"], d["counted_quantity"],
+                                       d.get("reason", ""), request.user, d.get("date"))
+        return Response(self.get_serializer(count).data, status=201)
+
+    def _decide(self, request, approve):
+        if get_role(request.user) not in FULL_ACCESS_ROLES:
+            return Response({"error": "Only the owner or a manager can decide stock counts."}, status=403)
+        count = self.get_object()
+        reason = (request.data.get("reason") or "").strip()
+        if reason and not count.reason:
+            count.reason = reason
+            count.save(update_fields=["reason"])
+        try:
+            count = inventory.decide_count(count, approve, request.user)
+        except billing.BillingError as error:
+            return Response({"error": str(error)}, status=400)
+        return Response(self.get_serializer(count).data)
+
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        return self._decide(request, True)
+
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        return self._decide(request, False)
+
+
+def _period(request):
+    try:
+        end = date.fromisoformat(request.query_params.get("to") or date.today().isoformat())
+        start = date.fromisoformat(request.query_params.get("from") or end.replace(day=1).isoformat())
+    except ValueError:
+        raise serializers.ValidationError({"date": "Use date format YYYY-MM-DD."})
+    if start > end:
+        raise serializers.ValidationError({"date": "From date must be before to date."})
+    return start, end
+
+
+@api_view(["GET"])
+@permission_classes([RolePermission])
+def stock_summary(request):
+    start, end = _period(request)
+    return Response({"from": start, "to": end, "rows": inventory.summary(request_dairy(request), start, end)})
+
+
+stock_summary.cls.read_roles = {"accountant"}
 
 
 @api_view(["GET"])

@@ -25,6 +25,9 @@ class Dairy(models.Model):
     enabled_languages = models.JSONField(default=list, blank=True)
     invoice_prefix = models.CharField(max_length=10, default="INV")
     payment_due_days = models.PositiveSmallIntegerField(default=10)
+    allow_negative_stock = models.BooleanField(
+        default=False, help_text="If off, production and manual stock-outs cannot take stock below zero.",
+    )
     plan = models.CharField(max_length=10, choices=Plan.choices, default=Plan.TRIAL)
     subscription_ends_on = models.DateField(null=True, blank=True)
     grace_days = models.PositiveSmallIntegerField(default=7)
@@ -231,6 +234,15 @@ class Product(models.Model):
     reorder_at = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     purchase_rate = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     sale_rate = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    sku = models.CharField(max_length=40, blank=True)
+    description = models.CharField(max_length=255, blank=True)
+    image_url = models.URLField(blank=True)
+    tax_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    track_inventory = models.BooleanField(default=True)
+    raw_milk_type = models.CharField(
+        max_length=30, blank=True,
+        help_text="Set for raw milk stock (e.g. 'Cow milk'); accepted collections are added here.",
+    )
     is_active = models.BooleanField(default=True)
 
     def __str__(self):
@@ -305,12 +317,28 @@ class Delivery(models.Model):
 
 class StockMovement(models.Model):
     dairy = dairy_fk(null=False)
+
     class MovementType(models.TextChoices):
-        PURCHASE = "Purchase", "Purchase"
-        SALE = "Sale", "Sale"
-        PRODUCTION = "Production", "Production"
-        WASTAGE = "Wastage", "Wastage"
-        ADJUSTMENT = "Adjustment", "Adjustment"
+        PURCHASE = "Purchase", "Purchase / milk received"
+        SALE = "Sale", "Sale / delivered"
+        PRODUCTION = "Production", "Produced"
+        CONSUMPTION = "Consumption", "Used in production"
+        RETURN = "Return", "Returned by customer"
+        WASTAGE = "Wastage", "Wastage / spoiled"
+        ADJUSTMENT = "Adjustment", "Adjustment (+/-)"
+
+    # +1 adds to stock, -1 removes. Adjustment quantity carries its own sign.
+    SIGN = {
+        "Purchase": 1, "Production": 1, "Return": 1, "Adjustment": 1,
+        "Sale": -1, "Wastage": -1, "Consumption": -1,
+    }
+
+    class Source(models.TextChoices):
+        MANUAL = "manual", "Manual entry"
+        COLLECTION = "collection", "Milk collection"
+        DELIVERY = "delivery", "Delivery"
+        PRODUCTION = "production", "Production batch"
+        STOCK_COUNT = "stock_count", "Stock count"
 
     product = models.ForeignKey(
         Product, on_delete=models.PROTECT, related_name="movements"
@@ -319,6 +347,27 @@ class StockMovement(models.Model):
     movement_type = models.CharField(max_length=20, choices=MovementType.choices)
     quantity = models.DecimalField(max_digits=10, decimal_places=2)
     note = models.CharField(max_length=255, blank=True)
+    source = models.CharField(max_length=20, choices=Source.choices, default=Source.MANUAL)
+    collection = models.ForeignKey(
+        "CollectionRecord", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    delivery = models.ForeignKey(
+        "Delivery", null=True, blank=True, on_delete=models.SET_NULL, related_name="stock_movements"
+    )
+    batch = models.ForeignKey(
+        "ProductionBatch", null=True, blank=True, on_delete=models.PROTECT, related_name="movements"
+    )
+    stock_count = models.ForeignKey(
+        "StockCount", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True, null=True)
+
+    @property
+    def signed_quantity(self):
+        return self.quantity * self.SIGN.get(self.movement_type, 1)
 
     def __str__(self):
         return f"{self.product.name} - {self.movement_type}"
@@ -649,3 +698,60 @@ class VendorLedgerEntry(models.Model):
 
     class Meta:
         ordering = ["date", "id"]
+
+
+
+class ProductionBatch(models.Model):
+    """Milk turned into curd, paneer, ghee etc. Yield is recorded per batch, never assumed."""
+
+    dairy = dairy_fk(null=False)
+    batch_no = models.CharField(max_length=30)
+    date = models.DateField()
+    input_product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="+")
+    input_quantity = models.DecimalField(max_digits=10, decimal_places=2)
+    output_product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="+")
+    output_quantity = models.DecimalField(max_digits=10, decimal_places=2)
+    wastage_quantity = models.DecimalField(
+        max_digits=10, decimal_places=2, default=0, help_text="Output product lost/spoiled in this batch."
+    )
+    operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    notes = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["dairy", "batch_no"], name="batch_no_unique_per_dairy"),
+        ]
+
+    @property
+    def yield_ratio(self):
+        if not self.input_quantity:
+            return None
+        return round(self.output_quantity / self.input_quantity, 4)
+
+
+class StockCount(models.Model):
+    """Physical count compared with the system; approved counts post an adjustment."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for approval"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    dairy = dairy_fk(null=False)
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="+")
+    date = models.DateField()
+    system_quantity = models.DecimalField(max_digits=10, decimal_places=2)
+    counted_quantity = models.DecimalField(max_digits=10, decimal_places=2)
+    variance = models.DecimalField(max_digits=10, decimal_places=2)
+    reason = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    counted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)

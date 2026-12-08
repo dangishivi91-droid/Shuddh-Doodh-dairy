@@ -14,6 +14,7 @@ const navigation = [
   { label: "Collection", path: "/collection", icon: "◉" },
   { label: "Procurement", path: "/procurement", icon: "⚖" },
   { label: "Inventory", path: "/inventory", icon: "▤" },
+  { label: "Stock & production", path: "/stock", icon: "⚗" },
   { label: "Manager", path: "/manager", icon: "♧" },
   { label: "Settings", path: "/settings", icon: "⚙" },
 ];

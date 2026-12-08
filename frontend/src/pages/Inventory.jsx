@@ -3,7 +3,8 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useApi, useApiList } from "../api";
 import "./Inventory.css";
 
-const movementTypes = ["Purchase", "Sale", "Production", "Wastage", "Adjustment"];
+const movementTypes = ["Purchase", "Sale", "Production", "Consumption", "Return", "Wastage", "Adjustment"];
+const OUT_TYPES = ["Sale", "Wastage", "Consumption"];
 
 function localDateValue() {
   const date = new Date();
@@ -13,7 +14,7 @@ function localDateValue() {
 }
 
 function stockImpact(transaction) {
-  if (transaction.type === "Sale" || transaction.type === "Wastage") {
+  if (OUT_TYPES.includes(transaction.type)) {
     return -transaction.quantity;
   }
   return transaction.quantity;
@@ -137,13 +138,18 @@ export default function Inventory() {
       return;
     }
 
+    if (form.type === "Adjustment" && !form.note.trim()) {
+      setNotice("Give a reason for the adjustment.");
+      return;
+    }
+
     if (form.type !== "Adjustment" && quantity < 0) {
       setNotice("Use a positive quantity. Only adjustments can be negative.");
       return;
     }
 
     const currentProduct = productStock.find((item) => item.id === product.id);
-    const impact = form.type === "Sale" || form.type === "Wastage" ? -quantity : quantity;
+    const impact = OUT_TYPES.includes(form.type) ? -quantity : quantity;
     if (currentProduct.closing + impact < 0) {
       setNotice("This movement cannot reduce stock below zero.");
       return;
@@ -375,7 +381,7 @@ export default function Inventory() {
             <tbody>
               {visibleTransactions.length ? visibleTransactions.map((transaction) => {
                 const product = products.find((item) => item.id === transaction.productId);
-                const incoming = transaction.type === "Purchase" || transaction.type === "Production" || (transaction.type === "Adjustment" && transaction.quantity > 0);
+                const incoming = transaction.type === "Adjustment" ? transaction.quantity > 0 : !OUT_TYPES.includes(transaction.type);
                 const quantityPrefix = transaction.type === "Adjustment" && transaction.quantity < 0 ? "−" : incoming ? "+" : "−";
                 return (
                   <tr key={transaction.id}>

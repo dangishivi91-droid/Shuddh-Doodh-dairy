@@ -18,7 +18,7 @@ export const ROLE_LABELS = {
 
 // Which admin pages each role may open. Owner and manager see everything.
 export const ROLE_PAGES = {
-  accountant: ['/billing', '/home', '/customer', '/vendor', '/procurement', '/sales', '/finance', '/inventory'],
+  accountant: ['/billing', '/home', '/customer', '/vendor', '/procurement', '/sales', '/finance', '/inventory', '/stock'],
   collection: ['/procurement', '/collection'],
   delivery: ['/delivery', '/sales'],
   customer: ['/my'],

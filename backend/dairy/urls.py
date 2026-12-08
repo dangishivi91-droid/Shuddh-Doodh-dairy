@@ -20,6 +20,9 @@ from .views import (
     SubscriptionViewSet,
     api_home,
     outstanding_ageing,
+    ProductionBatchViewSet,
+    StockCountViewSet,
+    stock_summary,
 )
 from .auth_views import (
     change_password,
@@ -49,6 +52,8 @@ router.register("payments", PaymentViewSet)
 router.register("audit-logs", AuditLogViewSet)
 router.register("rate-rules", RateRuleViewSet)
 router.register("vendor-payments", VendorPaymentViewSet)
+router.register("production-batches", ProductionBatchViewSet)
+router.register("stock-counts", StockCountViewSet)
 
 urlpatterns = [
     path("", api_home, name="api-home"),
@@ -62,6 +67,7 @@ urlpatterns = [
     path("dairy/", dairy_settings, name="dairy-settings"),
     path("dairies/public/", public_dairies, name="public-dairies"),
     path("reports/ageing/", outstanding_ageing, name="report-ageing"),
+    path("reports/stock-summary/", stock_summary, name="report-stock-summary"),
     path("reports/vendor-payables/", vendor_payables, name="report-vendor-payables"),
     path("", include(router.urls)),
 ]

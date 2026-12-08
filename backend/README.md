@@ -79,3 +79,26 @@ A mobile number can belong to only one login, so the same person cannot be a cus
 - Editing a saved collection needs a `correction_reason`; the old values go to the audit log and only the difference is posted to the vendor ledger. Deleting needs owner/manager and a `?reason=`. Staff without full access cannot enter records older than yesterday.
 - **Vendor ledger and payments** (`/api/vendor-payments/`): payments and advances by cash/UPI/bank/cheque, duplicate reference blocked, reversal with reason. `GET /api/vendors/{id}/statement/?from=&to=` gives opening/closing balance, every entry and quantity/fat/SNF summary; `GET /api/reports/vendor-payables/` lists what is owed to each vendor.
 - The **Procurement** page has a keyboard-first quick entry (Enter saves and jumps to the next vendor), rate rules, vendor payments and statements.
+
+## Stock and production
+
+Stock is never typed in as a number. It is opening stock plus the signed sum of
+stock movements, and every automatic movement links back to what caused it.
+
+- **Collections** add accepted milk to a "Raw <milk type>" product (created
+  automatically). Rejected milk adds nothing. Corrections and deletions post an
+  Adjustment for the difference.
+- **Deliveries** take stock out when marked Delivered or Extra. Changing the
+  status back (absent, returned, cancelled) posts a Return.
+- **Production batches** (`/api/production-batches/`, owner/manager) post
+  Consumption of the input, Production of the output and any Wastage, and keep
+  the actual yield. Batches are not edited; fix mistakes with an adjustment.
+- **Stock counts** (`/api/stock-counts/`) record the physical count against the
+  system figure. The difference only changes stock when an owner or manager
+  approves it (`/approve/`, needs a reason) and can be rejected (`/reject/`).
+- **Manual movements** are append-only. Stock cannot go below zero unless the
+  dairy turns on `allow_negative_stock`.
+- `GET /api/reports/stock-summary/?from=YYYY-MM-DD&to=YYYY-MM-DD` gives opening,
+  in/out by type, closing, low-stock flag and value per product.
+
+The **Stock & production** page (`/stock`) shows all of this.

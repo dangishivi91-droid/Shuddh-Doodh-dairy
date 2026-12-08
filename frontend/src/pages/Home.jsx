@@ -47,7 +47,7 @@ export default function HomePage() {
     const productMovements = movements.filter((movement) => movement.product === product.id);
     const closing = productMovements.reduce((stock, movement) => {
       const quantity = Number(movement.quantity);
-      return stock + (["Sale", "Wastage"].includes(movement.movement_type) ? -quantity : quantity);
+      return stock + (["Sale", "Wastage", "Consumption"].includes(movement.movement_type) ? -quantity : quantity);
     }, opening);
     const reorderAt = Number(product.reorder_at);
     const capacity = Math.max(opening, reorderAt * 2, closing, 1);

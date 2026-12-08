@@ -35,3 +35,9 @@
 .ops-cards b{display:block;font-size:22px;margin-top:6px;color:#304637}
 .ops-qty{width:80px}
 @media print{.ops-page{background:#fff;padding:0}.ops-tabs,.ops-toolbar,.ops-actions,.no-print,.app-sidebar{display:none!important}}
+
+.ops-hint {
+  margin: -4px 0 12px;
+  color: #6e7c70;
+  font-size: 13px;
+}
