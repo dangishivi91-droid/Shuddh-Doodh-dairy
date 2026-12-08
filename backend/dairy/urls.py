@@ -27,7 +27,10 @@ from .auth_views import (
     staff_accounts,
     user_profile,
 )
+from .platform_views import PlatformDairyViewSet, dairy_settings, public_dairies
+
 router = DefaultRouter()
+router.register("platform/dairies", PlatformDairyViewSet, basename="platform-dairy")
 router.register("customers", CustomerViewSet)
 router.register("vendors", VendorViewSet)
 router.register("collections", CollectionRecordViewSet)
@@ -51,6 +54,8 @@ urlpatterns = [
     path("auth/change-password/", change_password, name="auth-change-password"),
     path("auth/staff/", staff_accounts, name="auth-staff"),
     path("me/", my_account, name="my-account"),
+    path("dairy/", dairy_settings, name="dairy-settings"),
+    path("dairies/public/", public_dairies, name="public-dairies"),
     path("reports/ageing/", outstanding_ageing, name="report-ageing"),
     path("", include(router.urls)),
 ]

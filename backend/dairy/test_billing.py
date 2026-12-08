@@ -5,6 +5,7 @@ from django.contrib.auth.models import User
 from rest_framework.test import APITestCase
 
 from . import billing
+from .test_utils import test_dairy
 from .models import (
     Customer, Delivery, Invoice, LedgerEntry, Payment, Product, Subscription,
     SubscriptionPause, UserProfile,
@@ -13,20 +14,20 @@ from .models import (
 
 def owner():
     user = User.objects.create_user(username="9000000001", password="x")
-    UserProfile.objects.create(user=user, phone="9000000001", role="owner")
+    UserProfile.objects.create(dairy=test_dairy(), user=user, phone="9000000001", role="owner")
     return user
 
 
 class ScheduleTests(APITestCase):
     def setUp(self):
-        self.customer = Customer.objects.create(name="Ramesh")
-        self.milk = Product.objects.create(name="Cow milk", sale_rate=Decimal("60"))
+        self.customer = Customer.objects.create(dairy=test_dairy(), name="Ramesh")
+        self.milk = Product.objects.create(dairy=test_dairy(), name="Cow milk", sale_rate=Decimal("60"))
 
     def sub(self, **kw):
         data = dict(customer=self.customer, product=self.milk, quantity=Decimal("2"),
                     start_date=date(2026, 12, 1))
         data.update(kw)
-        return Subscription.objects.create(**data)
+        return Subscription.objects.create(dairy=test_dairy(), **data)
 
     def test_schedules(self):
         sunday, monday, tuesday = date(2026, 12, 6), date(2026, 12, 7), date(2026, 12, 8)
@@ -42,11 +43,11 @@ class ScheduleTests(APITestCase):
 
     def test_generate_is_idempotent_and_skips_pauses(self):
         sub = self.sub()
-        paused = self.sub(customer=Customer.objects.create(name="Sita"))
+        paused = self.sub(customer=Customer.objects.create(dairy=test_dairy(), name="Sita"))
         SubscriptionPause.objects.create(subscription=paused, from_date=date(2026, 12, 7), to_date=date(2026, 12, 9))
 
-        created, skipped = billing.generate_deliveries(date(2026, 12, 8))
-        again, _ = billing.generate_deliveries(date(2026, 12, 8))
+        created, skipped = billing.generate_deliveries(date(2026, 12, 8), test_dairy())
+        again, _ = billing.generate_deliveries(date(2026, 12, 8), test_dairy())
 
         self.assertEqual((created, skipped, again), (1, 1, 0))
         delivery = Delivery.objects.get()
@@ -57,11 +58,11 @@ class ScheduleTests(APITestCase):
 
 class InvoiceAndPaymentTests(APITestCase):
     def setUp(self):
-        self.customer = Customer.objects.create(name="Ramesh", opening_balance=Decimal("100"))
-        self.milk = Product.objects.create(name="Cow milk", sale_rate=Decimal("60"))
+        self.customer = Customer.objects.create(dairy=test_dairy(), name="Ramesh", opening_balance=Decimal("100"))
+        self.milk = Product.objects.create(dairy=test_dairy(), name="Cow milk", sale_rate=Decimal("60"))
 
     def deliver(self, day, qty="2", status="Delivered", rate=None):
-        return Delivery.objects.create(
+        return Delivery.objects.create(dairy=test_dairy(), 
             customer=self.customer, product=self.milk, date=date(2026, 11, day),
             quantity=Decimal(qty), planned_quantity=Decimal(qty), status=status,
             rate=Decimal(rate) if rate else self.milk.sale_rate,
@@ -142,8 +143,8 @@ class InvoiceAndPaymentTests(APITestCase):
 class BillingApiTests(APITestCase):
     def setUp(self):
         self.client.force_authenticate(owner())
-        self.customer = Customer.objects.create(name="Ramesh", phone="9876543210")
-        self.milk = Product.objects.create(name="Cow milk", sale_rate=Decimal("60"))
+        self.customer = Customer.objects.create(dairy=test_dairy(), name="Ramesh", phone="9876543210")
+        self.milk = Product.objects.create(dairy=test_dairy(), name="Cow milk", sale_rate=Decimal("60"))
 
     def test_full_flow_through_api(self):
         sub = self.client.post("/api/subscriptions/", {
@@ -177,9 +178,9 @@ class BillingApiTests(APITestCase):
         self.assertEqual([r["entry_type"] for r in ledger["rows"]], ["opening", "invoice", "payment"])
 
     def test_pause_removes_pending_deliveries(self):
-        sub = Subscription.objects.create(customer=self.customer, product=self.milk,
+        sub = Subscription.objects.create(dairy=test_dairy(), customer=self.customer, product=self.milk,
                                           quantity=1, start_date=date(2026, 11, 1))
-        billing.generate_deliveries(date(2026, 11, 10))
+        billing.generate_deliveries(date(2026, 11, 10), test_dairy())
         response = self.client.post(f"/api/subscriptions/{sub.id}/pause/", {
             "from_date": "2026-11-10", "to_date": "2026-11-12"}, format="json")
         self.assertEqual(response.status_code, 201)
@@ -187,7 +188,7 @@ class BillingApiTests(APITestCase):
 
     def test_customer_cannot_see_other_bills(self):
         user = User.objects.create_user(username="9876543210", password="x")
-        UserProfile.objects.create(user=user, phone="9876543210", role="customer", customer=self.customer)
+        UserProfile.objects.create(dairy=test_dairy(), user=user, phone="9876543210", role="customer", customer=self.customer)
         self.client.force_authenticate(user)
         self.assertEqual(self.client.get("/api/invoices/").status_code, 403)
         self.assertEqual(self.client.get("/api/me/").status_code, 200)

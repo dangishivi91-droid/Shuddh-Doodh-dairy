@@ -12,6 +12,8 @@ import Signup from './pages/Signup'
 import MyAccount from './pages/MyAccount'
 import Billing from './pages/Billing'
 import DeliverySheet from './pages/DeliverySheet'
+import DairySettings from './pages/DairySettings'
+import Platform from './pages/Platform'
 import InstallPrompt from './Components/InstallPrompt'
 import './Components/InstallPrompt.css'
 import { AuthProvider, canOpen, homeFor, useAuth } from './context/AuthContext'
@@ -74,6 +76,7 @@ export default function App() {
 
           <Route element={<ProtectedRoute />}>
             <Route path="/my" element={<MyAccount />} />
+            <Route path="/platform" element={<Platform />} />
             <Route element={<AppLayout />}>
               <Route path="/home" element={<Home />} />
               <Route path="/inventory" element={<Inventory />} />
@@ -82,6 +85,7 @@ export default function App() {
               <Route path="/finance" element={<Finance />} />
               <Route path="/billing" element={<Billing />} />
               <Route path="/delivery" element={<DeliverySheet />} />
+              <Route path="/settings" element={<DairySettings />} />
 
               <Route
                 path="/manager"

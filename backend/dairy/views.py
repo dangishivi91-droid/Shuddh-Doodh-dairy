@@ -26,21 +26,22 @@ from .models import (
     Vendor,
 )
 from .permissions import FULL_ACCESS_ROLES, RolePermission, get_role
+from .tenancy import TenantModelSerializer, TenantViewSetMixin, request_dairy
 
 
-class CustomerSerializer(serializers.ModelSerializer):
+class CustomerSerializer(TenantModelSerializer):
     class Meta:
         model = Customer
         fields = "__all__"
 
 
-class VendorSerializer(serializers.ModelSerializer):
+class VendorSerializer(TenantModelSerializer):
     class Meta:
         model = Vendor
         fields = "__all__"
 
 
-class CollectionRecordSerializer(serializers.ModelSerializer):
+class CollectionRecordSerializer(TenantModelSerializer):
     vendor_name = serializers.CharField(source="vendor.name", read_only=True)
 
     class Meta:
@@ -48,13 +49,13 @@ class CollectionRecordSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
-class ProductSerializer(serializers.ModelSerializer):
+class ProductSerializer(TenantModelSerializer):
     class Meta:
         model = Product
         fields = "__all__"
 
 
-class DeliverySerializer(serializers.ModelSerializer):
+class DeliverySerializer(TenantModelSerializer):
     customer_name = serializers.CharField(source="customer.name", read_only=True)
     product_name = serializers.CharField(source="product.name", read_only=True)
     invoice_number = serializers.CharField(source="invoice.number", read_only=True, default=None)
@@ -65,6 +66,7 @@ class DeliverySerializer(serializers.ModelSerializer):
         read_only_fields = ["invoice", "delivered_by", "subscription"]
 
     def validate(self, attrs):
+        attrs = super().validate(attrs)
         if self.instance and self.instance.invoice_id:
             raise serializers.ValidationError(
                 "This delivery is already billed. Void the bill first to change it."
@@ -78,7 +80,7 @@ class DeliverySerializer(serializers.ModelSerializer):
         return super().create(validated_data)
 
 
-class StockMovementSerializer(serializers.ModelSerializer):
+class StockMovementSerializer(TenantModelSerializer):
     product_name = serializers.CharField(source="product.name", read_only=True)
 
     class Meta:
@@ -86,19 +88,19 @@ class StockMovementSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
-class FinanceTransactionSerializer(serializers.ModelSerializer):
+class FinanceTransactionSerializer(TenantModelSerializer):
     class Meta:
         model = FinanceTransaction
         fields = "__all__"
 
 
-class TeamMemberSerializer(serializers.ModelSerializer):
+class TeamMemberSerializer(TenantModelSerializer):
     class Meta:
         model = TeamMember
         fields = "__all__"
 
 
-class TaskSerializer(serializers.ModelSerializer):
+class TaskSerializer(TenantModelSerializer):
     assignee_name = serializers.CharField(
         source="assignee.name", read_only=True, allow_null=True
     )
@@ -108,7 +110,7 @@ class TaskSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
-class CustomerViewSet(viewsets.ModelViewSet):
+class CustomerViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     permission_classes = [RolePermission]
     read_roles = {"accountant", "delivery"}
     # Delivery staff can add a walk-in customer from the delivery screen.
@@ -129,7 +131,7 @@ class CustomerViewSet(viewsets.ModelViewSet):
         })
 
 
-class VendorViewSet(viewsets.ModelViewSet):
+class VendorViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     permission_classes = [RolePermission]
     read_roles = {"accountant", "collection"}
     # Collection operators can add a new supplier at the intake counter.
@@ -138,7 +140,7 @@ class VendorViewSet(viewsets.ModelViewSet):
     serializer_class = VendorSerializer
 
 
-class CollectionRecordViewSet(viewsets.ModelViewSet):
+class CollectionRecordViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     permission_classes = [RolePermission]
     read_roles = {"accountant", "collection"}
     write_roles = {"collection"}
@@ -146,7 +148,7 @@ class CollectionRecordViewSet(viewsets.ModelViewSet):
     serializer_class = CollectionRecordSerializer
 
 
-class ProductViewSet(viewsets.ModelViewSet):
+class ProductViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     permission_classes = [RolePermission]
     read_roles = {"accountant", "collection", "delivery"}
     write_roles = set()
@@ -154,7 +156,7 @@ class ProductViewSet(viewsets.ModelViewSet):
     serializer_class = ProductSerializer
 
 
-class DeliveryViewSet(viewsets.ModelViewSet):
+class DeliveryViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     permission_classes = [RolePermission]
     read_roles = {"accountant", "delivery"}
     write_roles = {"delivery"}
@@ -194,7 +196,7 @@ class DeliveryViewSet(viewsets.ModelViewSet):
             day = date.fromisoformat(request.data.get("date") or date.today().isoformat())
         except ValueError:
             return Response({"error": "Use date format YYYY-MM-DD."}, status=400)
-        created, paused = billing.generate_deliveries(day, request.user)
+        created, paused = billing.generate_deliveries(day, request_dairy(request), request.user)
         return Response({"date": day, "created": created, "paused": paused})
 
     @action(detail=False, methods=["post"], url_path="bulk-status")
@@ -203,14 +205,14 @@ class DeliveryViewSet(viewsets.ModelViewSet):
         new_status = request.data.get("status")
         if new_status not in Delivery.Status.values:
             return Response({"error": "Unknown status."}, status=400)
-        updated = Delivery.objects.filter(pk__in=ids, invoice__isnull=True).update(
+        updated = self.get_queryset().filter(pk__in=ids, invoice__isnull=True).update(
             status=new_status,
             delivered_by=request.user if getattr(request.user, "pk", None) else None,
         )
         return Response({"updated": updated})
 
 
-class StockMovementViewSet(viewsets.ModelViewSet):
+class StockMovementViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     permission_classes = [RolePermission]
     read_roles = {"accountant"}
     write_roles = set()
@@ -218,7 +220,7 @@ class StockMovementViewSet(viewsets.ModelViewSet):
     serializer_class = StockMovementSerializer
 
 
-class FinanceTransactionViewSet(viewsets.ModelViewSet):
+class FinanceTransactionViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     permission_classes = [RolePermission]
     read_roles = {"accountant"}
     write_roles = {"accountant"}
@@ -226,7 +228,7 @@ class FinanceTransactionViewSet(viewsets.ModelViewSet):
     serializer_class = FinanceTransactionSerializer
 
 
-class TeamMemberViewSet(viewsets.ModelViewSet):
+class TeamMemberViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     permission_classes = [RolePermission]
     read_roles = set()
     write_roles = set()
@@ -234,7 +236,7 @@ class TeamMemberViewSet(viewsets.ModelViewSet):
     serializer_class = TeamMemberSerializer
 
 
-class TaskViewSet(viewsets.ModelViewSet):
+class TaskViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     permission_classes = [RolePermission]
     read_roles = {"accountant", "collection", "delivery"}
     write_roles = set()
@@ -242,13 +244,13 @@ class TaskViewSet(viewsets.ModelViewSet):
     serializer_class = TaskSerializer
 
 
-class SubscriptionPauseSerializer(serializers.ModelSerializer):
+class SubscriptionPauseSerializer(TenantModelSerializer):
     class Meta:
         model = SubscriptionPause
         fields = ["id", "from_date", "to_date", "reason"]
 
 
-class SubscriptionSerializer(serializers.ModelSerializer):
+class SubscriptionSerializer(TenantModelSerializer):
     customer_name = serializers.CharField(source="customer.name", read_only=True)
     product_name = serializers.CharField(source="product.name", read_only=True)
     effective_rate = serializers.SerializerMethodField()
@@ -262,6 +264,7 @@ class SubscriptionSerializer(serializers.ModelSerializer):
         return str(billing.effective_rate(obj))
 
     def validate(self, attrs):
+        attrs = super().validate(attrs)
         schedule = attrs.get("schedule", getattr(self.instance, "schedule", None))
         weekdays = attrs.get("weekdays", getattr(self.instance, "weekdays", []))
         if schedule == Subscription.Schedule.WEEKDAYS:
@@ -276,7 +279,7 @@ class SubscriptionSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class SubscriptionViewSet(viewsets.ModelViewSet):
+class SubscriptionViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     permission_classes = [RolePermission]
     read_roles = {"accountant", "delivery"}
     write_roles = set()
@@ -336,13 +339,13 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(sub).data)
 
 
-class InvoiceItemSerializer(serializers.ModelSerializer):
+class InvoiceItemSerializer(TenantModelSerializer):
     class Meta:
         model = InvoiceItem
         fields = ["id", "product", "description", "quantity", "rate", "amount"]
 
 
-class InvoiceSerializer(serializers.ModelSerializer):
+class InvoiceSerializer(TenantModelSerializer):
     customer_name = serializers.CharField(source="customer.name", read_only=True)
     items = InvoiceItemSerializer(many=True, read_only=True)
     paid = serializers.SerializerMethodField()
@@ -361,7 +364,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
         return str(billing.money(obj.subtotal - billing.invoice_paid(obj)))
 
 
-class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
+class InvoiceViewSet(TenantViewSetMixin, viewsets.ReadOnlyModelViewSet):
     permission_classes = [RolePermission]
     read_roles = {"accountant"}
     write_roles = {"accountant"}
@@ -383,13 +386,13 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({"error": "period_start and period_end are required (YYYY-MM-DD)."}, status=400)
         customer_id = request.data.get("customer")
         if customer_id:
-            customer = get_object_or_404(Customer, pk=customer_id)
+            customer = get_object_or_404(Customer, pk=customer_id, dairy=request_dairy(request))
             try:
                 invoice = billing.create_invoice(customer, start, end, request.user)
             except billing.BillingError as error:
                 return Response({"error": str(error)}, status=400)
             return Response({"created": [InvoiceSerializer(invoice).data], "errors": []}, status=201)
-        created, errors = billing.generate_invoices(start, end, request.user)
+        created, errors = billing.generate_invoices(request_dairy(request), start, end, request.user)
         return Response({"created": InvoiceSerializer(created, many=True).data, "errors": errors}, status=201)
 
     @action(detail=True, methods=["post"])
@@ -401,7 +404,7 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(InvoiceSerializer(invoice).data)
 
 
-class PaymentSerializer(serializers.ModelSerializer):
+class PaymentSerializer(TenantModelSerializer):
     customer_name = serializers.CharField(source="customer.name", read_only=True)
     allocated = serializers.SerializerMethodField()
 
@@ -420,7 +423,7 @@ class PaymentSerializer(serializers.ModelSerializer):
         return [{"invoice": a.invoice.number, "amount": str(a.amount)} for a in obj.allocations.select_related("invoice")]
 
 
-class PaymentViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
+class PaymentViewSet(TenantViewSetMixin, mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
     permission_classes = [RolePermission]
     read_roles = {"accountant"}
     write_roles = {"accountant"}
@@ -457,7 +460,7 @@ class PaymentViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
         return Response(PaymentSerializer(payment).data)
 
 
-class AuditLogSerializer(serializers.ModelSerializer):
+class AuditLogSerializer(TenantModelSerializer):
     user_name = serializers.CharField(source="user.username", read_only=True, default=None)
 
     class Meta:
@@ -465,7 +468,7 @@ class AuditLogSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
-class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
+class AuditLogViewSet(TenantViewSetMixin, viewsets.ReadOnlyModelViewSet):
     permission_classes = [RolePermission]
     read_roles = set()
     queryset = AuditLog.objects.select_related("user").all()
@@ -475,7 +478,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
 @api_view(["GET"])
 @permission_classes([RolePermission])
 def outstanding_ageing(request):
-    return Response(billing.ageing())
+    return Response(billing.ageing(request_dairy(request)))
 
 
 outstanding_ageing.cls.read_roles = {"accountant"}

@@ -1,7 +1,8 @@
 """Create a login account from the command line.
 
-Example (first owner account):
-    python manage.py create_account --role owner --name "Dairy Owner" --phone 9876500000
+Examples:
+    python manage.py create_account --role owner --dairy shuddh-doodh --name "Dairy Owner" --phone 9876500000
+    python manage.py create_account --role superadmin --name "Platform Admin" --phone 9876500001
 The password is asked for interactively unless --password is given.
 """
 import getpass
@@ -13,7 +14,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from dairy.auth_views import normalise_phone
-from dairy.models import UserProfile
+from dairy.models import Dairy, UserProfile
 
 
 class Command(BaseCommand):
@@ -27,6 +28,7 @@ class Command(BaseCommand):
             choices=[r for r in UserProfile.Role.values if r not in ("customer", "vendor")],
         )
         parser.add_argument("--password")
+        parser.add_argument("--dairy", help="Dairy slug (required for every role except superadmin).")
 
     def handle(self, *args, **options):
         phone = normalise_phone(options["phone"])
@@ -40,10 +42,15 @@ class Command(BaseCommand):
         except ValidationError as error:
             raise CommandError(" ".join(error.messages))
         role = options["role"]
+        dairy = None
+        if role != "superadmin":
+            dairy = Dairy.objects.filter(slug=options["dairy"] or "").first()
+            if dairy is None:
+                raise CommandError("Pass --dairy with an existing dairy slug (see: python manage.py create_dairy).")
         with transaction.atomic():
             user = User.objects.create_user(
                 username=phone, password=password, first_name=options["name"][:150],
-                is_staff=role == "owner", is_superuser=role == "owner",
+                is_staff=role == "superadmin", is_superuser=role == "superadmin",
             )
-            UserProfile.objects.create(user=user, phone=phone, role=role)
+            UserProfile.objects.create(user=user, dairy=dairy, phone=phone, role=role)
         self.stdout.write(self.style.SUCCESS(f"Created {role} account for {phone}."))

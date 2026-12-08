@@ -9,6 +9,7 @@ from rest_framework.test import APITestCase
 from django.contrib.auth.models import User
 from django.core.cache import cache
 
+from .test_utils import test_dairy
 from .models import CollectionRecord, Customer, Delivery, Product, UserProfile, Vendor
 
 
@@ -29,6 +30,7 @@ class APIAuthenticationTests(APITestCase):
         cls.public_key = cls.private_key.public_key()
 
     def setUp(self):
+        test_dairy()
         jwks_patch = patch("dairy.authentication._clerk_jwks_client")
         self.mock_jwks = jwks_patch.start()
         self.addCleanup(jwks_patch.stop)
@@ -88,7 +90,7 @@ class APIAuthenticationTests(APITestCase):
 
     def test_authenticated_collection_creation_persists_to_database(self):
         self.authorize()
-        vendor = Vendor.objects.create(name="Test supplier")
+        vendor = Vendor.objects.create(dairy=test_dairy(), name="Test supplier")
 
         response = self.client.post(
             "/api/collections/",
@@ -125,13 +127,14 @@ PASSWORD = "Strong#Pass123"
 
 def make_account(phone, role, customer=None):
     user = User.objects.create_user(username=phone, password=PASSWORD, first_name=role.title())
-    UserProfile.objects.create(user=user, phone=phone, role=role, customer=customer)
+    UserProfile.objects.create(dairy=test_dairy(), user=user, phone=phone, role=role, customer=customer)
     return user
 
 
 class PhoneLoginTests(APITestCase):
     def setUp(self):
         cache.clear()
+        test_dairy()
 
     def login(self, phone, password=PASSWORD):
         return self.client.post("/api/auth/login/", {"phone": phone, "password": password}, format="json")
@@ -191,7 +194,7 @@ class RolePermissionTests(APITestCase):
 
     def test_collection_operator_can_add_collection_but_not_finance(self):
         self.use(make_account("9000000003", "collection"))
-        vendor = Vendor.objects.create(name="Supplier")
+        vendor = Vendor.objects.create(dairy=test_dairy(), name="Supplier")
 
         created = self.client.post("/api/collections/", {
             "vendor": vendor.id, "date": "2026-12-04", "shift": "Morning",
@@ -221,11 +224,11 @@ class RolePermissionTests(APITestCase):
         self.assertEqual(UserProfile.objects.get(phone="9000000005").role, "delivery")
 
     def test_customer_sees_only_own_deliveries(self):
-        mine = Customer.objects.create(name="Ramesh", phone="9876543210")
-        other = Customer.objects.create(name="Other", phone="9876543299")
-        product = Product.objects.create(name="Cow milk")
-        Delivery.objects.create(customer=mine, product=product, date="2026-12-01", quantity=2)
-        Delivery.objects.create(customer=other, product=product, date="2026-12-01", quantity=5)
+        mine = Customer.objects.create(dairy=test_dairy(), name="Ramesh", phone="9876543210")
+        other = Customer.objects.create(dairy=test_dairy(), name="Other", phone="9876543299")
+        product = Product.objects.create(dairy=test_dairy(), name="Cow milk")
+        Delivery.objects.create(dairy=test_dairy(), customer=mine, product=product, date="2026-12-01", quantity=2)
+        Delivery.objects.create(dairy=test_dairy(), customer=other, product=product, date="2026-12-01", quantity=5)
         self.use(make_account("9876543210", "customer", customer=mine))
 
         response = self.client.get("/api/me/")
@@ -233,3 +236,84 @@ class RolePermissionTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.data["deliveries"]), 1)
         self.assertEqual(response.data["deliveries"][0]["quantity"], "2.00")
+
+
+class TenantIsolationTests(APITestCase):
+    """One dairy must never see or touch another dairy's data."""
+
+    def setUp(self):
+        self.a = test_dairy("dairy-a")
+        self.b = test_dairy("dairy-b")
+        self.owner_a = User.objects.create_user(username="9100000001", password="x")
+        UserProfile.objects.create(user=self.owner_a, dairy=self.a, phone="9100000001", role="owner")
+        self.b_customer = Customer.objects.create(dairy=self.b, name="B customer")
+        self.b_product = Product.objects.create(dairy=self.b, name="B milk")
+        Customer.objects.create(dairy=self.a, name="A customer")
+        self.client.force_authenticate(self.owner_a)
+
+    def test_lists_only_show_own_dairy(self):
+        names = [c["name"] for c in self.client.get("/api/customers/").data]
+        self.assertEqual(names, ["A customer"])
+
+    def test_cannot_open_or_edit_other_dairy_record(self):
+        url = f"/api/customers/{self.b_customer.id}/"
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.patch(url, {"name": "hacked"}).status_code, 404)
+        self.assertEqual(Customer.objects.get(pk=self.b_customer.id).name, "B customer")
+
+    def test_cannot_link_other_dairy_record(self):
+        response = self.client.post("/api/deliveries/", {
+            "customer": self.b_customer.id, "product": self.b_product.id,
+            "date": "2026-12-01", "quantity": "1"}, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_new_records_are_stamped_with_own_dairy(self):
+        self.client.post("/api/vendors/", {"name": "New supplier"}, format="json")
+        self.assertEqual(Vendor.objects.get(name="New supplier").dairy, self.a)
+
+    def test_suspended_dairy_is_blocked(self):
+        self.a.is_active = False
+        self.a.save()
+        response = self.client.get("/api/customers/")
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("suspended", response.data["detail"])
+
+    def test_signup_requires_choosing_dairy_when_many(self):
+        self.client.force_authenticate(None)
+        missing = self.client.post("/api/auth/register/", {
+            "name": "X", "phone": "9876500001", "password": "Strong#Pass123"}, format="json")
+        chosen = self.client.post("/api/auth/register/", {
+            "name": "X", "phone": "9876500001", "password": "Strong#Pass123", "dairy": "dairy-b"}, format="json")
+        self.assertEqual(missing.status_code, 400)
+        self.assertEqual(chosen.status_code, 201)
+        self.assertEqual(Customer.objects.get(phone="9876500001").dairy, self.b)
+
+
+class PlatformTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(username="9000000000", password="x", is_superuser=True)
+        UserProfile.objects.create(user=self.admin, dairy=None, phone="9000000000", role="superadmin")
+
+    def test_super_admin_onboards_dairy_with_owner(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post("/api/platform/dairies/", {
+            "name": "Gokul Dairy", "owner_name": "Gokul Owner", "owner_phone": "9200000001",
+            "owner_password": "Strong#Pass123"}, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        profile = UserProfile.objects.get(phone="9200000001")
+        self.assertEqual(profile.role, "owner")
+        self.assertEqual(profile.dairy.slug, "gokul-dairy")
+
+    def test_super_admin_has_no_access_to_dairy_data(self):
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.get("/api/customers/").status_code, 403)
+
+    def test_owner_cannot_use_platform_api_or_change_plan(self):
+        owner = User.objects.create_user(username="9100000001", password="x")
+        UserProfile.objects.create(user=owner, dairy=test_dairy(), phone="9100000001", role="owner")
+        self.client.force_authenticate(owner)
+        self.assertEqual(self.client.get("/api/platform/dairies/").status_code, 403)
+        self.client.patch("/api/dairy/", {"plan": "pro", "name": "Renamed"}, format="json")
+        dairy = test_dairy()
+        dairy.refresh_from_db()
+        self.assertEqual((dairy.plan, dairy.name), ("trial", "Renamed"))

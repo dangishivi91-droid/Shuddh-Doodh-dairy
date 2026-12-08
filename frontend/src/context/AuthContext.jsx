@@ -6,6 +6,7 @@ const AuthContext = createContext(null);
 const STORAGE_KEY = 'sd_auth';
 
 export const ROLE_LABELS = {
+  superadmin: 'Platform admin',
   owner: 'Dairy owner',
   manager: 'Manager',
   accountant: 'Accountant',
@@ -21,11 +22,12 @@ export const ROLE_PAGES = {
   collection: ['/collection'],
   delivery: ['/delivery', '/sales'],
   customer: ['/my'],
+  superadmin: ['/platform'],
   vendor: ['/my'],
 };
 
 export function canOpen(role, path) {
-  if (role === 'owner' || role === 'manager') return path !== '/my';
+  if (role === 'owner' || role === 'manager') return path !== '/my' && path !== '/platform';
   return (ROLE_PAGES[role] || []).includes(path);
 }
 

@@ -37,6 +37,7 @@ def money(value):
 
 def audit(user, action, obj, **details):
     AuditLog.objects.create(
+        dairy_id=getattr(obj, "dairy_id", None),
         user=user if getattr(user, "pk", None) else None,
         action=action,
         object_type=obj.__class__.__name__,
@@ -76,7 +77,7 @@ def effective_rate(subscription):
 
 
 @transaction.atomic
-def generate_deliveries(day, user=None):
+def generate_deliveries(day, dairy, user=None):
     """Create the day's delivery sheet from active subscriptions.
 
     Safe to run more than once: one row per subscription per day.
@@ -84,6 +85,7 @@ def generate_deliveries(day, user=None):
     """
     created = paused = 0
     subs = Subscription.objects.select_related("customer", "product").filter(
+        dairy=dairy,
         status__in=[Subscription.Status.ACTIVE, Subscription.Status.PAUSED],
         customer__is_active=True,
     )
@@ -97,6 +99,7 @@ def generate_deliveries(day, user=None):
             subscription=sub,
             date=day,
             defaults={
+                "dairy": sub.dairy,
                 "customer": sub.customer,
                 "product": sub.product,
                 "planned_quantity": sub.quantity,
@@ -147,9 +150,10 @@ def ledger_rows(customer):
 
 # ---------------------------------------------------------------- invoices
 
-def _next_invoice_number(invoice_date):
-    prefix = f"INV-{invoice_date:%Y%m}-"
-    last = Invoice.objects.select_for_update().filter(number__startswith=prefix).order_by("-number").first()
+def _next_invoice_number(dairy, invoice_date):
+    prefix = f"{dairy.invoice_prefix or 'INV'}-{invoice_date:%Y%m}-"
+    last = Invoice.objects.select_for_update().filter(
+        dairy=dairy, number__startswith=prefix).order_by("-number").first()
     seq = int(last.number.rsplit("-", 1)[1]) + 1 if last else 1
     return f"{prefix}{seq:04d}"
 
@@ -182,13 +186,15 @@ def create_invoice(customer, period_start, period_end, user=None, invoice_date=N
         grouped[key] += d.quantity
         products[d.product_id] = d.product
 
+    dairy = customer.dairy
     invoice = Invoice.objects.create(
-        number=_next_invoice_number(invoice_date),
+        dairy=dairy,
+        number=_next_invoice_number(dairy, invoice_date),
         customer=customer,
         period_start=period_start,
         period_end=period_end,
         invoice_date=invoice_date,
-        due_date=invoice_date + timedelta(days=PAYMENT_DUE_DAYS),
+        due_date=invoice_date + timedelta(days=dairy.payment_due_days or PAYMENT_DUE_DAYS),
         previous_balance=previous_balance,
         created_by=user if getattr(user, "pk", None) else None,
     )
@@ -209,7 +215,7 @@ def create_invoice(customer, period_start, period_end, user=None, invoice_date=N
     invoice.save(update_fields=["subtotal", "net_payable"])
     Delivery.objects.filter(pk__in=[d.pk for d in deliveries]).update(invoice=invoice)
     LedgerEntry.objects.create(
-        customer=customer, date=invoice_date, entry_type=LedgerEntry.EntryType.INVOICE,
+        dairy=customer.dairy, customer=customer, date=invoice_date, entry_type=LedgerEntry.EntryType.INVOICE,
         debit=invoice.subtotal, invoice=invoice,
         note=f"Bill {invoice.number} ({period_start:%d %b} - {period_end:%d %b %Y})",
     )
@@ -219,15 +225,16 @@ def create_invoice(customer, period_start, period_end, user=None, invoice_date=N
     return invoice
 
 
-def generate_invoices(period_start, period_end, user=None):
-    """Create invoices for every customer that has unbilled deliveries."""
+def generate_invoices(dairy, period_start, period_end, user=None):
+    """Create invoices for every customer of the dairy that has unbilled deliveries."""
     customer_ids = Delivery.objects.filter(
+        dairy=dairy,
         date__range=(period_start, period_end),
         status__in=Delivery.BILLABLE,
         invoice__isnull=True,
     ).values_list("customer_id", flat=True).distinct()
     created, errors = [], []
-    for customer in Customer.objects.filter(pk__in=customer_ids):
+    for customer in Customer.objects.filter(dairy=dairy, pk__in=customer_ids):
         try:
             created.append(create_invoice(customer, period_start, period_end, user))
         except BillingError as error:
@@ -249,7 +256,7 @@ def void_invoice(invoice, reason, user=None):
     invoice.save(update_fields=["status", "void_reason"])
     Delivery.objects.filter(invoice=invoice).update(invoice=None)
     LedgerEntry.objects.create(
-        customer=invoice.customer, date=date.today(), entry_type=LedgerEntry.EntryType.INVOICE_VOID,
+        dairy=invoice.dairy, customer=invoice.customer, date=date.today(), entry_type=LedgerEntry.EntryType.INVOICE_VOID,
         credit=invoice.subtotal, invoice=invoice, note=f"Bill {invoice.number} void: {reason}",
     )
     audit(user, "invoice.void", invoice, reason=reason)
@@ -303,11 +310,12 @@ def record_payment(customer, amount, method, user=None, *, payment_date=None,
         existing = Payment.objects.filter(idempotency_key=idempotency_key).first()
         if existing:
             return existing, False
-    if reference and Payment.objects.filter(reference=reference).exists():
+    if reference and Payment.objects.filter(dairy=customer.dairy, reference=reference).exists():
         raise BillingError("A payment with this reference number is already recorded.")
     try:
         with transaction.atomic():
             payment = Payment.objects.create(
+                dairy=customer.dairy,
                 customer=customer,
                 date=payment_date or date.today(),
                 amount=amount,
@@ -318,7 +326,7 @@ def record_payment(customer, amount, method, user=None, *, payment_date=None,
                 created_by=user if getattr(user, "pk", None) else None,
             )
             LedgerEntry.objects.create(
-                customer=customer, date=payment.date, entry_type=LedgerEntry.EntryType.PAYMENT,
+                dairy=customer.dairy, customer=customer, date=payment.date, entry_type=LedgerEntry.EntryType.PAYMENT,
                 credit=amount, payment=payment,
                 note=f"Payment ({payment.get_method_display()}){' ' + reference if reference else ''}",
             )
@@ -344,7 +352,7 @@ def reverse_payment(payment, reason, user=None):
     payment.reverse_reason = reason
     payment.save(update_fields=["status", "reverse_reason"])
     LedgerEntry.objects.create(
-        customer=payment.customer, date=date.today(),
+        dairy=payment.dairy, customer=payment.customer, date=date.today(),
         entry_type=LedgerEntry.EntryType.PAYMENT_REVERSAL,
         debit=payment.amount, payment=payment, note=f"Payment reversed: {reason}",
     )
@@ -360,11 +368,11 @@ def unallocated_advance(customer):
     return money(total)
 
 
-def ageing(today=None):
+def ageing(dairy, today=None):
     """Outstanding per customer split by how old the unpaid bills are."""
     today = today or date.today()
     rows = []
-    for customer in Customer.objects.all().order_by("name"):
+    for customer in Customer.objects.filter(dairy=dairy).order_by("name"):
         buckets = {"0_30": ZERO, "31_60": ZERO, "61_90": ZERO, "90_plus": ZERO}
         for inv in Invoice.objects.filter(customer=customer, status=Invoice.Status.POSTED):
             due = inv.subtotal - invoice_paid(inv)

@@ -58,3 +58,15 @@ The daily flow is: **Subscription → Delivery sheet → Actual delivery → Mon
 - Every bill, void, payment, reversal and subscription change is written to `/api/audit-logs/` (owner/manager only).
 
 Older entries in **Finance → Sale invoice / Customer receipt** are kept as they are and are not part of the new ledger.
+
+## Multiple dairies (SaaS tenants)
+
+Each dairy is a `Dairy` record. Every customer, vendor, product, collection, delivery, stock movement, finance entry, subscription, bill, payment, ledger row and audit row belongs to one dairy. Isolation is enforced on the server (`dairy/tenancy.py`): lists only return the signed-in user's dairy, new rows are stamped with it, and links to another dairy's records are rejected. A suspended dairy, or one whose plan ended more than `grace_days` ago, is blocked from the API.
+
+- Existing data was moved into a default dairy, `shuddh-doodh`, by migration `0006`.
+- **Super admin** (role `superadmin`, no dairy) uses `/api/platform/dairies/` (the **Platform** page) to onboard a dairy together with its owner login, change plan and expiry, and suspend or activate it. Super admins cannot read any dairy's business data.
+- **Owner/manager** edit their dairy profile (name, GST, address, logo, bill prefix, payment days, default language) on the **Settings** page (`/api/dairy/`). They cannot change their own plan or suspension.
+- Customer sign-up asks the customer to choose a dairy when more than one exists (`/api/dairies/public/`).
+- Command line: `python manage.py create_dairy --name "Gokul Dairy"` then `python manage.py create_account --role owner --dairy gokul-dairy --name ... --phone ...`. A super admin is created with `--role superadmin` (no `--dairy`).
+
+A mobile number can belong to only one login, so the same person cannot be a customer of two dairies with one number yet.

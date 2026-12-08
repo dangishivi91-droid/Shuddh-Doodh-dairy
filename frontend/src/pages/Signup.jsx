@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { API_BASE_URL } from '../apiConfig'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import './Signup.css'
@@ -14,7 +15,16 @@ export default function Signup() {
     address: '',
     password: '',
     confirm: '',
+    dairy: '',
   })
+  const [dairies, setDairies] = useState([])
+
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/dairies/public/`)
+      .then((response) => (response.ok ? response.json() : []))
+      .then(setDairies)
+      .catch(() => setDairies([]))
+  }, [])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -43,6 +53,7 @@ export default function Signup() {
         email: form.email.trim(),
         address: form.address.trim(),
         password: form.password,
+        dairy: form.dairy || undefined,
       })
 
       navigate('/my', { replace: true })
@@ -69,6 +80,15 @@ export default function Signup() {
         )}
 
         <form className="auth-form" onSubmit={handleSubmit}>
+          {dairies.length > 1 && (
+            <div className="form-group">
+              <label htmlFor="signup-dairy">Your dairy</label>
+              <select id="signup-dairy" name="dairy" value={form.dairy} onChange={handleChange} required>
+                <option value="">Choose your dairy</option>
+                {dairies.map((d) => <option key={d.slug} value={d.slug}>{d.name}</option>)}
+              </select>
+            </div>
+          )}
           <div className="form-group">
             <label htmlFor="signup-name">Full Name</label>
             <input

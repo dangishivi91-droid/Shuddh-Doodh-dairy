@@ -14,6 +14,7 @@ const navigation = [
   { label: "Collection", path: "/collection", icon: "◉" },
   { label: "Inventory", path: "/inventory", icon: "▤" },
   { label: "Manager", path: "/manager", icon: "♧" },
+  { label: "Settings", path: "/settings", icon: "⚙" },
 ];
 
 export default function AppSidebar({ user, onLogout }) {
@@ -41,7 +42,7 @@ export default function AppSidebar({ user, onLogout }) {
 
       <div className="app-sidebar-farm">
         <span className="app-sidebar-farm-icon">✦</span>
-        <span className="app-sidebar-farm-copy"><strong>Shuddh Farm</strong><small>Farm workspace</small></span>
+        <span className="app-sidebar-farm-copy"><strong>{user?.dairy?.name || "Dairy"}</strong><small>Dairy workspace</small></span>
       </div>
 
       <p className="app-sidebar-caption">WORKSPACE</p>

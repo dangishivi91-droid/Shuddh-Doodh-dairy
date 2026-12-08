@@ -4,7 +4,59 @@ from django.conf import settings
 from django.db import models
 
 
+class Dairy(models.Model):
+    """A tenant: one dairy business with its own customers, stock, bills and staff."""
+
+    class Plan(models.TextChoices):
+        TRIAL = "trial", "Trial"
+        BASIC = "basic", "Basic"
+        PRO = "pro", "Pro"
+
+    name = models.CharField(max_length=150)
+    slug = models.SlugField(max_length=60, unique=True)
+    phone = models.CharField(max_length=20, blank=True)
+    email = models.EmailField(blank=True)
+    address = models.TextField(blank=True)
+    logo_url = models.URLField(blank=True)
+    gst_number = models.CharField(max_length=20, blank=True)
+    timezone = models.CharField(max_length=50, default="Asia/Kolkata")
+    currency = models.CharField(max_length=3, default="INR")
+    default_language = models.CharField(max_length=10, default="en")
+    enabled_languages = models.JSONField(default=list, blank=True)
+    invoice_prefix = models.CharField(max_length=10, default="INV")
+    payment_due_days = models.PositiveSmallIntegerField(default=10)
+    plan = models.CharField(max_length=10, choices=Plan.choices, default=Plan.TRIAL)
+    subscription_ends_on = models.DateField(null=True, blank=True)
+    grace_days = models.PositiveSmallIntegerField(default=7)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = "dairies"
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def is_usable(self):
+        """False when suspended, or when the SaaS plan ended more than grace_days ago."""
+        from datetime import date, timedelta
+        if not self.is_active:
+            return False
+        if self.subscription_ends_on and date.today() > self.subscription_ends_on + timedelta(days=self.grace_days):
+            return False
+        return True
+
+
+def dairy_fk(related_name="+", null=False):
+    return models.ForeignKey(
+        Dairy, on_delete=models.PROTECT, related_name=related_name,
+        null=null, blank=null, db_index=True,
+    )
+
+
 class Customer(models.Model):
+    dairy = dairy_fk(null=False)
     class CustomerType(models.TextChoices):
         HOUSEHOLD = "household", "Household"
         SHOP = "shop", "Shop"
@@ -38,6 +90,7 @@ class Customer(models.Model):
 
 
 class Vendor(models.Model):
+    dairy = dairy_fk(null=False)
     name = models.CharField(max_length=100)
     phone = models.CharField(max_length=20, blank=True)
     village = models.CharField(max_length=100, blank=True)
@@ -50,6 +103,7 @@ class Vendor(models.Model):
 
 
 class CollectionRecord(models.Model):
+    dairy = dairy_fk(null=False)
     class Shift(models.TextChoices):
         MORNING = "Morning", "Morning"
         EVENING = "Evening", "Evening"
@@ -81,6 +135,7 @@ class CollectionRecord(models.Model):
 
 
 class Product(models.Model):
+    dairy = dairy_fk(null=False)
     name = models.CharField(max_length=100)
     category = models.CharField(max_length=60, blank=True)
     unit = models.CharField(max_length=20, default="unit")
@@ -95,6 +150,7 @@ class Product(models.Model):
 
 
 class Delivery(models.Model):
+    dairy = dairy_fk(null=False)
     class Status(models.TextChoices):
         PENDING = "Pending", "Pending"
         DELIVERED = "Delivered", "Delivered"
@@ -160,6 +216,7 @@ class Delivery(models.Model):
 
 
 class StockMovement(models.Model):
+    dairy = dairy_fk(null=False)
     class MovementType(models.TextChoices):
         PURCHASE = "Purchase", "Purchase"
         SALE = "Sale", "Sale"
@@ -180,6 +237,7 @@ class StockMovement(models.Model):
 
 
 class FinanceTransaction(models.Model):
+    dairy = dairy_fk(null=False)
     class TransactionType(models.TextChoices):
         SALE_INVOICE = "Sale invoice", "Sale invoice"
         CUSTOMER_RECEIPT = "Customer receipt", "Customer receipt"
@@ -206,6 +264,7 @@ class FinanceTransaction(models.Model):
 
 
 class TeamMember(models.Model):
+    dairy = dairy_fk(null=False)
     name = models.CharField(max_length=100)
     role = models.CharField(max_length=60)
     is_active = models.BooleanField(default=True)
@@ -217,6 +276,7 @@ class TeamMember(models.Model):
 
 
 class Task(models.Model):
+    dairy = dairy_fk(null=False)
     class Status(models.TextChoices):
         NOT_STARTED = "Not started", "Not started"
         IN_PROGRESS = "In progress", "In progress"
@@ -246,6 +306,7 @@ class UserProfile(models.Model):
     """
 
     class Role(models.TextChoices):
+        SUPERADMIN = "superadmin", "Platform super admin"
         OWNER = "owner", "Dairy owner"
         MANAGER = "manager", "Manager"
         ACCOUNTANT = "accountant", "Accountant"
@@ -256,6 +317,10 @@ class UserProfile(models.Model):
 
     user = models.OneToOneField(
         "auth.User", on_delete=models.CASCADE, related_name="profile"
+    )
+    dairy = models.ForeignKey(
+        Dairy, null=True, blank=True, on_delete=models.PROTECT, related_name="members",
+        help_text="Empty only for platform super admins.",
     )
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.CUSTOMER)
     phone = models.CharField(max_length=20, unique=True)
@@ -276,6 +341,7 @@ class UserProfile(models.Model):
 
 
 class Subscription(models.Model):
+    dairy = dairy_fk(null=False)
     class Schedule(models.TextChoices):
         DAILY = "daily", "Every day"
         MON_SAT = "mon_sat", "Monday to Saturday"
@@ -315,11 +381,12 @@ class SubscriptionPause(models.Model):
 
 
 class Invoice(models.Model):
+    dairy = dairy_fk(null=False)
     class Status(models.TextChoices):
         POSTED = "posted", "Posted"
         VOID = "void", "Void"
 
-    number = models.CharField(max_length=30, unique=True)
+    number = models.CharField(max_length=30)
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="invoices")
     period_start = models.DateField()
     period_end = models.DateField()
@@ -335,6 +402,11 @@ class Invoice(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["dairy", "number"], name="invoice_number_unique_per_dairy"),
+        ]
+
     def __str__(self):
         return self.number
 
@@ -349,6 +421,7 @@ class InvoiceItem(models.Model):
 
 
 class Payment(models.Model):
+    dairy = dairy_fk(null=False)
     class Method(models.TextChoices):
         CASH = "cash", "Cash"
         UPI = "upi", "UPI"
@@ -365,8 +438,8 @@ class Payment(models.Model):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     method = models.CharField(max_length=10, choices=Method.choices, default=Method.CASH)
     reference = models.CharField(
-        max_length=100, null=True, blank=True, unique=True,
-        help_text="UPI/bank/cheque reference; must be unique to stop double posting.",
+        max_length=100, null=True, blank=True,
+        help_text="UPI/bank/cheque reference; unique per dairy to stop double posting.",
     )
     idempotency_key = models.CharField(max_length=100, null=True, blank=True, unique=True)
     note = models.CharField(max_length=255, blank=True)
@@ -376,6 +449,11 @@ class Payment(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["dairy", "reference"], name="payment_reference_unique_per_dairy"),
+        ]
 
 
 class PaymentAllocation(models.Model):
@@ -389,6 +467,7 @@ class LedgerEntry(models.Model):
 
     Rows are never edited or deleted; corrections are new reversing rows.
     """
+    dairy = dairy_fk(null=False)
 
     class EntryType(models.TextChoices):
         INVOICE = "invoice", "Invoice"
@@ -412,6 +491,7 @@ class LedgerEntry(models.Model):
 
 
 class AuditLog(models.Model):
+    dairy = dairy_fk(null=True)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )

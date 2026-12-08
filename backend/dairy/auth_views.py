@@ -15,8 +15,9 @@ from rest_framework.throttling import AnonRateThrottle
 
 from . import billing
 from .models import (
-    Customer, Delivery, FinanceTransaction, Invoice, Payment, Subscription, UserProfile,
+    Customer, Dairy, Delivery, FinanceTransaction, Invoice, Payment, Subscription, UserProfile,
 )
+from .tenancy import request_dairy
 from .permissions import IsOwnerOrManager, get_role
 
 STAFF_ROLE_CHOICES = {
@@ -51,6 +52,11 @@ def serialize_user(user):
         "customer_id": profile.customer_id if profile else None,
         "vendor_id": profile.vendor_id if profile else None,
         "preferred_language": profile.preferred_language if profile else "en",
+        "dairy": (
+            {"id": profile.dairy.id, "name": profile.dairy.name, "slug": profile.dairy.slug,
+             "default_language": profile.dairy.default_language}
+            if profile and profile.dairy else None
+        ),
     }
 
 
@@ -73,6 +79,15 @@ def register(request):
     email = (request.data.get("email") or "").strip()
     address = (request.data.get("address") or "").strip()
 
+    dairy_slug = (request.data.get("dairy") or "").strip()
+    dairies = Dairy.objects.filter(is_active=True)
+    if dairy_slug:
+        dairy = dairies.filter(slug=dairy_slug).first()
+    else:
+        dairy = dairies.first() if dairies.count() == 1 else None
+    if dairy is None:
+        return Response({"error": "Choose your dairy."}, status=400)
+
     if not name or not phone or not password:
         return Response({"error": "Name, phone and password are required."}, status=400)
     if len(phone) != 10:
@@ -87,9 +102,11 @@ def register(request):
         user = User.objects.create_user(
             username=phone, password=password, email=email, first_name=name[:150]
         )
-        customer = Customer.objects.create(name=name, phone=phone, address=address)
+        customer = Customer.objects.create(
+            dairy=dairy, name=name, phone=phone, address=address, email=email
+        )
         UserProfile.objects.create(
-            user=user, phone=phone, role=UserProfile.Role.CUSTOMER, customer=customer
+            user=user, dairy=dairy, phone=phone, role=UserProfile.Role.CUSTOMER, customer=customer
         )
     token, _ = Token.objects.get_or_create(user=user)
     return Response(
@@ -159,7 +176,9 @@ def change_password(request):
 def staff_accounts(request):
     """Owner/manager list and create staff logins."""
     if request.method == "GET":
-        profiles = UserProfile.objects.select_related("user").exclude(
+        profiles = UserProfile.objects.select_related("user", "dairy").filter(
+            dairy=request_dairy(request)
+        ).exclude(
             role__in=[UserProfile.Role.CUSTOMER, UserProfile.Role.VENDOR]
         ).order_by("role", "phone")
         return Response([serialize_user(p.user) | {"is_active": p.user.is_active} for p in profiles])
@@ -181,7 +200,7 @@ def staff_accounts(request):
         return Response({"error": message}, status=400)
     with transaction.atomic():
         user = User.objects.create_user(username=phone, password=password, first_name=name[:150])
-        UserProfile.objects.create(user=user, phone=phone, role=role)
+        UserProfile.objects.create(user=user, dairy=request_dairy(request), phone=phone, role=role)
     return Response(serialize_user(user), status=201)
 
 

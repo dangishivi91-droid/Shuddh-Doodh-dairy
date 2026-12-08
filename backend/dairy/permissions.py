@@ -16,18 +16,28 @@ def get_role(user):
     # Clerk users are explicitly allow-listed by the dairy owner.
     if user.__class__.__name__ == "ClerkUser":
         return "owner"
-    if getattr(user, "is_superuser", False):
-        return "owner"
     profile = getattr(user, "profile", None)
-    return profile.role if profile else None
+    if profile is not None:
+        return profile.role
+    if getattr(user, "is_superuser", False):
+        return "superadmin"
+    return None
 
 
 class RolePermission(BasePermission):
     message = "Your role does not allow this action."
 
     def has_permission(self, request, view):
+        from .tenancy import request_dairy
+
         role = get_role(request.user)
-        if role is None:
+        if role is None or role == "superadmin":
+            return False
+        dairy = request_dairy(request)
+        if dairy is None:
+            return False
+        if not dairy.is_usable:
+            self.message = "This dairy account is suspended or its plan has expired. Please contact support."
             return False
         if role in FULL_ACCESS_ROLES:
             return True
@@ -44,3 +54,8 @@ class IsStaff(BasePermission):
 class IsOwnerOrManager(BasePermission):
     def has_permission(self, request, view):
         return get_role(request.user) in FULL_ACCESS_ROLES
+
+
+class IsSuperAdmin(BasePermission):
+    def has_permission(self, request, view):
+        return get_role(request.user) == "superadmin"
