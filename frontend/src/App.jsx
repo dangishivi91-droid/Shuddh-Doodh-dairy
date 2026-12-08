@@ -18,6 +18,7 @@ import Procurement from './pages/Procurement'
 import StockProduction from './pages/StockProduction'
 import InstallPrompt from './Components/InstallPrompt'
 import './Components/InstallPrompt.css'
+import { LanguageProvider } from './i18n/LanguageContext'
 import { AuthProvider, canOpen, homeFor, useAuth } from './context/AuthContext'
 import { BrowserRouter, Navigate, Routes, Route, Outlet, useLocation } from 'react-router-dom'
 
@@ -68,6 +69,7 @@ export default function App() {
 
   return (
     <AuthProvider>
+    <LanguageProvider>
       <BrowserRouter>
         <InstallPrompt />
 
@@ -114,6 +116,7 @@ export default function App() {
           <Route path="*" element={<StartPage />} />
         </Routes>
       </BrowserRouter>
+    </LanguageProvider>
     </AuthProvider>
   )
 }

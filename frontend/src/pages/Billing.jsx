@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useApi, useApiList } from "../api";
 import { useAuth } from "../context/AuthContext";
+import ExportCsv from "../Components/ExportCsv";
 import "./Ops.css";
 
 const TABS = [
@@ -112,6 +113,7 @@ function Subscriptions({ customers, products, canEdit }) {
       )}
       <section className="ops-panel">
         <h2>All subscriptions</h2>
+        <ExportCsv filename="subscriptions" />
         {subs.length === 0 ? <p className="ops-empty">No subscriptions yet.</p> : (
           <table className="ops-table">
             <thead><tr><th>Customer</th><th>Product</th><th className="num">Qty</th><th className="num">Rate</th><th>Schedule</th><th>From</th><th>Status</th>{canEdit && <th>Actions</th>}</tr></thead>
@@ -212,6 +214,7 @@ function Bills({ customers }) {
       </section>
       <section className="ops-panel">
         <h2>Bills</h2>
+        <ExportCsv filename="bills" />
         {invoices.length === 0 ? <p className="ops-empty">No bills yet.</p> : (
           <table className="ops-table">
             <thead><tr><th>Bill no.</th><th>Customer</th><th>Period</th><th className="num">Charges</th><th className="num">Paid</th><th className="num">Due</th><th>Status</th><th>Actions</th></tr></thead>
@@ -287,6 +290,7 @@ function Payments({ customers }) {
       </section>
       <section className="ops-panel">
         <h2>Payments</h2>
+        <ExportCsv filename="customer-payments" />
         {payments.length === 0 ? <p className="ops-empty">No payments yet.</p> : (
           <table className="ops-table">
             <thead><tr><th>Date</th><th>Customer</th><th>Method</th><th>Reference</th><th className="num">Amount</th><th>Applied to</th><th>Status</th><th /></tr></thead>
@@ -325,6 +329,7 @@ function Ledger({ customers }) {
           <option value="">Choose…</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select></label>
         {data && <button className="ops-btn" type="button" onClick={() => window.print()}>Print statement</button>}
+        {data && <ExportCsv filename={`customer-ledger-${customer}`} />}
       </div>
       {data && (
         <>
@@ -353,6 +358,7 @@ function Ageing() {
   return (
     <section className="ops-panel">
       <h2>Outstanding by age of unpaid bills</h2>
+      <ExportCsv filename="outstanding-ageing" />
       {error && <p className="ops-notice error">{error}</p>}
       {loading ? <p className="ops-empty">Loading…</p> : data.length === 0 ? <p className="ops-empty">Nobody owes anything. 🎉</p> : (
         <table className="ops-table">

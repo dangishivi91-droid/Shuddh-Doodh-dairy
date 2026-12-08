@@ -8,7 +8,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from . import billing, inventory, procurement
+from . import billing, inventory, notifications, procurement
 from .models import (
     AuditLog,
     RateRule,
@@ -22,6 +22,7 @@ from .models import (
     Customer,
     Delivery,
     FinanceTransaction,
+    Notification,
     Product,
     ProductionBatch,
     StockCount,
@@ -384,10 +385,13 @@ class StockMovementViewSet(TenantViewSetMixin, mixins.CreateModelMixin, viewsets
                 inventory.check_stock(data["product"], out)
         except billing.BillingError as error:
             raise serializers.ValidationError({"quantity": str(error)})
+        before = inventory.stock_on_hand(data["product"])
         movement = serializer.save(
             dairy=request_dairy(self.request), source="manual",
             created_by=self.request.user if getattr(self.request.user, "pk", None) else None,
         )
+        if movement.signed_quantity < 0:
+            notifications.low_stock(movement.product, before, before + movement.signed_quantity)
         billing.audit(self.request.user, "stock.manual", movement, type=movement.movement_type,
                       quantity=movement.quantity, product=movement.product_id)
 
@@ -868,6 +872,32 @@ def stock_summary(request):
 
 
 stock_summary.cls.read_roles = {"accountant"}
+
+
+@api_view(["GET"])
+def my_notifications(request):
+    """Latest notifications for the signed-in person, plus how many are unread."""
+    # user_id from a real Django account only (Clerk users have no notification inbox).
+    uid = request.user.pk if isinstance(getattr(request.user, "pk", None), int) else None
+    mine = Notification.objects.filter(user_id=uid)
+    rows = [
+        {"id": n.id, "kind": n.kind, "title": n.title, "body": n.body, "link": n.link,
+         "is_read": n.is_read, "created_at": n.created_at}
+        for n in mine[:50]
+    ]
+    return Response({"unread": mine.filter(is_read=False).count(), "results": rows})
+
+
+@api_view(["POST"])
+def mark_notifications_read(request):
+    ids = request.data.get("ids")
+    uid = request.user.pk if isinstance(getattr(request.user, "pk", None), int) else None
+    mine = Notification.objects.filter(user_id=uid, is_read=False)
+    if ids:
+        if not isinstance(ids, list) or not all(isinstance(i, int) for i in ids):
+            return Response({"error": "ids must be a list of numbers."}, status=400)
+        mine = mine.filter(pk__in=ids)
+    return Response({"updated": mine.update(is_read=True)})
 
 
 @api_view(["GET"])

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApi } from "../api";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../i18n/LanguageContext";
 import "./Ops.css";
 
 const DELIVERY_STATUSES = [
@@ -28,6 +29,7 @@ function pillClass(status) {
 export default function DeliverySheet() {
   const { request } = useApi();
   const { role } = useAuth();
+  const { t } = useLanguage();
   const [day, setDay] = useState(today());
   const [route, setRoute] = useState("");
   const [search, setSearch] = useState("");
@@ -104,14 +106,14 @@ export default function DeliverySheet() {
     <main className="ops-page">
       <header className="ops-header">
         <div>
-          <p className="ops-eyebrow">DAILY DELIVERY</p>
-          <h1>Delivery sheet</h1>
-          <p>Planned deliveries from subscriptions. Only delivered and extra items are billed.</p>
+          <p className="ops-eyebrow">{t("DAILY DELIVERY")}</p>
+          <h1>{t("Delivery sheet")}</h1>
+          <p>{t("Planned deliveries from subscriptions. Only delivered and extra items are billed.")}</p>
         </div>
         <div className="ops-actions">
-          <button className="ops-btn" type="button" onClick={() => window.print()}>Print sheet</button>
+          <button className="ops-btn" type="button" onClick={() => window.print()}>{t("Print sheet")}</button>
           {(role === "owner" || role === "manager" || role === "delivery") && (
-            <button className="ops-btn primary" type="button" onClick={generate} disabled={busy}>Generate from subscriptions</button>
+            <button className="ops-btn primary" type="button" onClick={generate} disabled={busy}>{t("Generate from subscriptions")}</button>
           )}
         </div>
       </header>
@@ -119,30 +121,30 @@ export default function DeliverySheet() {
       {notice.text && <p className={`ops-notice${notice.error ? " error" : ""}`} role="status">{notice.text}</p>}
 
       <section className="ops-cards">
-        <article><span>Total stops</span><b>{visible.length}</b></article>
-        <article><span>Pending</span><b>{pending.length}</b></article>
-        <article><span>Delivered</span><b>{done.length}</b></article>
-        <article><span>Not delivered / absent</span><b>{visible.length - pending.length - done.length}</b></article>
+        <article><span>{t("Total stops")}</span><b>{visible.length}</b></article>
+        <article><span>{t("Pending")}</span><b>{pending.length}</b></article>
+        <article><span>{t("Delivered")}</span><b>{done.length}</b></article>
+        <article><span>{t("Not delivered / absent")}</span><b>{visible.length - pending.length - done.length}</b></article>
       </section>
 
       <section className="ops-panel">
         <div className="ops-toolbar">
-          <label>Date<input type="date" value={day} onChange={(e) => { setLoading(true); setDay(e.target.value); }} /></label>
-          <label>Route
+          <label>{t("Date")}<input type="date" value={day} onChange={(e) => { setLoading(true); setDay(e.target.value); }} /></label>
+          <label>{t("Route")}
             <select value={route} onChange={(e) => setRoute(e.target.value)}>
-              <option value="">All routes</option>
+              <option value="">{t("All routes")}</option>
               {routes.map((r) => <option key={r}>{r}</option>)}
             </select>
           </label>
-          <label>Search<input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Customer name" /></label>
-          <button className="ops-btn" type="button" onClick={markAllDelivered} disabled={busy || !pending.length}>Mark all pending delivered</button>
+          <label>{t("Search")}<input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Customer name")} /></label>
+          <button className="ops-btn" type="button" onClick={markAllDelivered} disabled={busy || !pending.length}>{t("Mark all pending delivered")}</button>
         </div>
 
-        {loading ? <p className="ops-empty" role="status">Loading deliveries...</p> : visible.length === 0 ? (
+        {loading ? <p className="ops-empty" role="status">{t("Loading deliveries...")}</p> : visible.length === 0 ? (
           <p className="ops-empty">No deliveries for this day. Use “Generate from subscriptions” to create the sheet.</p>
         ) : (
           <table className="ops-table">
-            <thead><tr><th>Customer</th><th>Route</th><th>Product</th><th className="num">Planned</th><th className="num">Delivered qty</th><th>Status</th><th className="no-print">Quick update</th></tr></thead>
+            <thead><tr><th>{t("Customer")}</th><th>{t("Route")}</th><th>{t("Product")}</th><th className="num">{t("Planned")}</th><th className="num">{t("Delivered qty")}</th><th>{t("Status")}</th><th className="no-print">{t("Quick update")}</th></tr></thead>
             <tbody>
               {visible.map((row) => {
                 const locked = Boolean(row.invoice);
@@ -159,7 +161,7 @@ export default function DeliverySheet() {
                     </td>
                     <td>
                       <select value={row.status} disabled={locked} onChange={(e) => update(row, { status: e.target.value })} aria-label={`Status for ${row.customer_name}`}>
-                        {DELIVERY_STATUSES.map((s) => <option key={s}>{s}</option>)}
+                        {DELIVERY_STATUSES.map((s) => <option key={s} value={s}>{t(s)}</option>)}
                       </select>{" "}
                       {locked && <span className="ops-pill">Billed {row.invoice_number}</span>}
                       {!locked && <span className={pillClass(row.status)} aria-hidden="true">●</span>}
@@ -168,7 +170,7 @@ export default function DeliverySheet() {
                       <div className="ops-actions">
                         {QUICK.map((q) => (
                           <button key={q.status} type="button" className={`ops-btn ${q.tone}`} disabled={locked || row.status === q.status}
-                            onClick={() => update(row, { status: q.status })}>{q.label}</button>
+                            onClick={() => update(row, { status: q.status })}>{q.status === "Delivered" ? "✓ " : ""}{t(q.status === "Customer absent" ? "Absent" : q.status)}</button>
                         ))}
                       </div>
                     </td>

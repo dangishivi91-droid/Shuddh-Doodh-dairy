@@ -44,6 +44,9 @@ def audit(user, action, obj, **details):
         object_id=str(obj.pk),
         details={k: str(v) for k, v in details.items()},
     )
+    from .notifications import from_audit  # local import: notifications imports billing's models
+
+    from_audit(action, obj, details)
 
 
 # ---------------------------------------------------------------- schedules

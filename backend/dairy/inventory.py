@@ -10,6 +10,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import Sum
 
+from . import notifications
 from .billing import BillingError, audit, money
 from .models import (
     CollectionRecord, Delivery, Product, ProductionBatch, StockCount, StockMovement,
@@ -49,10 +50,14 @@ def check_stock(product, quantity_out, day=None):
 def move(product, movement_type, quantity, day, user=None, **links):
     if not quantity:
         return None
-    return StockMovement.objects.create(
+    before = stock_on_hand(product) if product.track_inventory else None
+    movement = StockMovement.objects.create(
         dairy=product.dairy, product=product, movement_type=movement_type, quantity=quantity,
         date=day, created_by=user if getattr(user, "pk", None) else None, **links,
     )
+    if before is not None and movement.signed_quantity < 0:
+        notifications.low_stock(product, before, before + movement.signed_quantity)
+    return movement
 
 
 # ------------------------------------------------------------- raw milk in

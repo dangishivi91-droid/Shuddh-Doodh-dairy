@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useApi, useApiList } from "../api";
 import { useAuth } from "../context/AuthContext";
+import ExportCsv from "../Components/ExportCsv";
 import "./Ops.css";
 
 const TABS = [
@@ -55,6 +56,7 @@ function Summary() {
           <label>From<input type="date" value={range.from} onChange={(e) => { setLoading(true); setRange({ ...range, from: e.target.value }); }} /></label>
           <label>To<input type="date" value={range.to} onChange={(e) => { setLoading(true); setRange({ ...range, to: e.target.value }); }} /></label>
           <button className="ops-btn" type="button" onClick={() => window.print()}>Print</button>
+          <ExportCsv filename={`stock-${range.from}-to-${range.to}`} />
         </div>
         {loading ? <p className="ops-empty" role="status">Loading stock...</p> : rows.length === 0 ? (
           <p className="ops-empty">No tracked products yet.</p>
@@ -131,6 +133,7 @@ function Production({ products, canEdit }) {
       )}
       <section className="ops-panel">
         <h2>Batches</h2>
+        <ExportCsv filename="production-batches" />
         {batches.length === 0 ? <p className="ops-empty">No production batches yet.</p> : (
           <table className="ops-table">
             <thead><tr><th>Batch</th><th>Date</th><th>Input</th><th>Output</th><th className="num">Wastage</th><th className="num">Yield</th><th>By</th><th>Notes</th></tr></thead>
@@ -198,6 +201,7 @@ function Counts({ products, canApprove }) {
       </section>
       <section className="ops-panel">
         <h2>Counts</h2>
+        <ExportCsv filename="stock-counts" />
         {counts.length === 0 ? <p className="ops-empty">No stock counts yet.</p> : (
           <table className="ops-table">
             <thead><tr><th>Date</th><th>Product</th><th className="num">System</th><th className="num">Counted</th><th className="num">Difference</th><th>Reason</th><th>Status</th>{canApprove && <th>Actions</th>}</tr></thead>

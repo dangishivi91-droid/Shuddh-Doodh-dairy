@@ -755,3 +755,20 @@ class StockCount(models.Model):
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class Notification(models.Model):
+    """In-app message for one person. SMS/WhatsApp can be sent from the same rows later."""
+
+    dairy = dairy_fk(null=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
+    kind = models.CharField(max_length=40)
+    title = models.CharField(max_length=140)
+    body = models.CharField(max_length=255, blank=True)
+    link = models.CharField(max_length=120, blank=True)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["user", "is_read"])]

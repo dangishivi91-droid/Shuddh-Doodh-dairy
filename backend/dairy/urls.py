@@ -23,6 +23,8 @@ from .views import (
     ProductionBatchViewSet,
     StockCountViewSet,
     stock_summary,
+    my_notifications,
+    mark_notifications_read,
 )
 from .auth_views import (
     change_password,
@@ -64,6 +66,8 @@ urlpatterns = [
     path("auth/change-password/", change_password, name="auth-change-password"),
     path("auth/staff/", staff_accounts, name="auth-staff"),
     path("me/", my_account, name="my-account"),
+    path("notifications/", my_notifications, name="notifications"),
+    path("notifications/read/", mark_notifications_read, name="notifications-read"),
     path("dairy/", dairy_settings, name="dairy-settings"),
     path("dairies/public/", public_dairies, name="public-dairies"),
     path("reports/ageing/", outstanding_ageing, name="report-ageing"),

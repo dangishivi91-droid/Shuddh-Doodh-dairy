@@ -1,6 +1,9 @@
 import { NavLink } from "react-router-dom";
 import { useApiList } from "../api";
 import { ROLE_LABELS, canOpen } from "../context/AuthContext";
+import { useLanguage } from "../i18n/LanguageContext";
+import LanguageSwitch from "./LanguageSwitch";
+import NotificationBell from "./NotificationBell";
 import "./AppSidebar.css";
 
 const navigation = [
@@ -21,6 +24,7 @@ const navigation = [
 
 export default function AppSidebar({ user, onLogout }) {
   const role = user?.role;
+  const { t } = useLanguage();
   const { data: customers } = useApiList(canOpen(role, "/customer") ? "customers" : null);
   const { data: vendors } = useApiList(canOpen(role, "/vendor") ? "vendors" : null);
   const counts = { "/customer": customers?.length || 0, "/vendor": vendors?.length || 0 };
@@ -47,24 +51,26 @@ export default function AppSidebar({ user, onLogout }) {
         <span className="app-sidebar-farm-copy"><strong>{user?.dairy?.name || "Dairy"}</strong><small>Dairy workspace</small></span>
       </div>
 
-      <p className="app-sidebar-caption">WORKSPACE</p>
+      <p className="app-sidebar-caption">{t("WORKSPACE")}</p>
       <nav className="app-sidebar-nav" aria-label="Main navigation">
         {visibleNavigation.map((item) => (
           <NavLink
             key={item.path}
             to={item.path}
-            title={item.label}
-            aria-label={item.label}
+            title={t(item.label)}
+            aria-label={t(item.label)}
             className={({ isActive }) => `app-sidebar-link${isActive ? " active" : ""}`}
           >
             <span className="app-sidebar-icon" aria-hidden="true">{item.icon}</span>
-            <span className="app-sidebar-link-label">{item.label}</span>
+            <span className="app-sidebar-link-label">{t(item.label)}</span>
             {counts[item.path] !== undefined && <span className="app-sidebar-count">{counts[item.path]}</span>}
           </NavLink>
         ))}
       </nav>
 
       <div className="app-sidebar-footer">
+        <NotificationBell />
+        <LanguageSwitch className="app-sidebar-logout" />
         <div className="app-sidebar-help">
           <strong>Need a hand?</strong>
           <p>Our farm support team is here for you.</p>
@@ -77,8 +83,8 @@ export default function AppSidebar({ user, onLogout }) {
             <small>{ROLE_LABELS[role] || "Staff"}</small>
           </span>
         </div>
-        <button className="app-sidebar-logout" type="button" onClick={onLogout} title="Sign out">
-          Sign out
+        <button className="app-sidebar-logout" type="button" onClick={onLogout} title={t("Sign out")}>
+          {t("Sign out")}
         </button>
       </div>
     </aside>

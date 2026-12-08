@@ -23,6 +23,7 @@
   flex-direction: column;
   width: 246px;
   height: 100vh;
+  overflow-y: auto;
   padding: 23px 15px 14px;
   border-right: 1px solid #e8ede6;
   background: #fff;
@@ -312,4 +313,23 @@
 .app-sidebar-logout:hover {
   background: #edf4eb;
   color: #315d3b;
+}
+
+.app-sidebar > * {
+  flex-shrink: 0;
+}
+
+.app-sidebar-footer .bell {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 760px) {
+  .app-sidebar .bell-label {
+    display: none;
+  }
+
+  .app-sidebar-logout {
+    padding: 8px 2px;
+    font-size: 10px;
+  }
 }

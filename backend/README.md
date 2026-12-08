@@ -102,3 +102,16 @@ stock movements, and every automatic movement links back to what caused it.
   in/out by type, closing, low-stock flag and value per product.
 
 The **Stock & production** page (`/stock`) shows all of this.
+
+## Notifications, Hindi and CSV export
+
+- **In-app notifications**: customers hear about new or cancelled bills and
+  payments, vendors about milk received and payments, owners and managers about
+  low stock and stock counts waiting for approval. `GET /api/notifications/`,
+  `POST /api/notifications/read/`. SMS, WhatsApp and push are not sent yet; they
+  need a provider account.
+- **Hindi**: the हिंदी button switches the menu, login, delivery sheet and
+  customer account pages. Other screens are still English. Add strings in
+  `frontend/src/i18n/hi.js`.
+- **CSV export**: billing, vendor and stock tables have an "Export CSV" button
+  that downloads what is on screen (opens in Excel).

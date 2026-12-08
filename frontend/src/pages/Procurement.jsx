@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApi, useApiList } from "../api";
 import { useAuth } from "../context/AuthContext";
+import ExportCsv from "../Components/ExportCsv";
 import "./Ops.css";
 
 const MILK_TYPES = ["Cow milk", "Buffalo milk", "Mixed milk"];
@@ -249,6 +250,7 @@ function VendorPayments({ vendors }) {
       <Notice notice={notice} />
       <section className="ops-panel">
         <h2>Amount to pay vendors</h2>
+        <ExportCsv filename="vendor-payables" />
         <table className="ops-table">
           <thead><tr><th>Vendor</th><th>Cycle</th><th>UPI</th><th>Last supply</th><th className="num">Payable</th><th /></tr></thead>
           <tbody>{payables.map((p) => (
@@ -273,6 +275,7 @@ function VendorPayments({ vendors }) {
       </section>
       <section className="ops-panel">
         <h2>Vendor payments</h2>
+        <ExportCsv filename="vendor-payments" />
         {payments.length === 0 ? <p className="ops-empty">No vendor payments yet.</p> : (
           <table className="ops-table">
             <thead><tr><th>Date</th><th>Vendor</th><th>Type</th><th>Method</th><th>Reference</th><th className="num">Amount</th><th>Status</th><th /></tr></thead>
@@ -310,6 +313,7 @@ function Statement({ vendors }) {
         <label>From<input type="date" value={range[0]} onChange={(e) => setRange([e.target.value, range[1]])} /></label>
         <label>To<input type="date" value={range[1]} onChange={(e) => setRange([range[0], e.target.value])} /></label>
         {data && <button className="ops-btn" type="button" onClick={() => window.print()}>Print statement</button>}
+        {data && <ExportCsv filename={`vendor-statement-${vendor}-${range[0]}-to-${range[1]}`} />}
       </div>
       {error && <p className="ops-notice error">{error}</p>}
       {!vendor && <p className="ops-empty">Choose a vendor to see milk supplied, quality, payments and balance for the dates.</p>}
